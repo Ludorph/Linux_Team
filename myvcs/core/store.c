@@ -63,6 +63,22 @@ static ssize_t store_read_some( lss_i32 fd, char* buf, size_t size )
 	}
 }
 
+/// in 을 EOF 까지 한 번만 읽으며 cs 에 먹인다. out 이 0 이상이면 같은 바이트를 out 에도 쓴다.
+/// 성공 0, 실패 -1 (errno 유지)
+static lss_i32 store_stream( lss_i32 in, lss_i32 out, GChecksum* cs )
+{
+	char	buf[ STORE_CHUNK ];
+	ssize_t	got;
+
+	while( 0 < ( got = store_read_some( in, buf, sizeof buf ) ) )
+	{
+		g_checksum_update( cs, (const guchar*)buf, (gssize)got );
+		if( 0 <= out && -1 == store_write_all( out, buf, (size_t)got ) )
+			return -1;
+	}
+	return 0 > got ? -1 : 0;
+}
+
 /// hex 에 해당하는 객체 경로(out)와 그 디렉토리(dir_out)를 만든다
 static lss_i32 store_obj_path( const myvcs_repo* repo, lss_cstr hex, lss_str out, size_t size, lss_str dir_out, size_t dir_size )
 {
@@ -184,10 +200,10 @@ static lss_i32 store_copy_atomic( lss_cstr src, lss_cstr dir, lss_cstr dest )
 
 lss_i32 store_hash_file( lss_cstr abs_path, lss_str out_hex )
 {
-	char		buf[ STORE_CHUNK ];
 	GChecksum*	cs;
 	lss_i32		fd;
-	ssize_t		got;
+	lss_i32		saved;
+	lss_i32		ret;
 
 	do
 	{
@@ -207,28 +223,31 @@ lss_i32 store_hash_file( lss_cstr abs_path, lss_str out_hex )
 		errno = ENOMEM;
 		return -1;
 	}
-	while( 0 < ( got = store_read_some( fd, buf, sizeof buf ) ) )
-		g_checksum_update( cs, (const guchar*)buf, (gssize)got );
-	if( 0 > got )
-	{
-		lss_i32 saved = errno;
-
-		close( fd );
-		g_checksum_free( cs );
-		errno = saved;
-		return -1;
-	}
+	ret = store_stream( fd, -1, cs );
+	saved = errno;
 	close( fd );
-	memcpy( out_hex, g_checksum_get_string( cs ), MV_HASH_LEN );
-	out_hex[ MV_HASH_LEN ] = '\0';
+	if( 0 == ret )
+	{
+		memcpy( out_hex, g_checksum_get_string( cs ), MV_HASH_LEN );
+		out_hex[ MV_HASH_LEN ] = '\0';
+	}
 	g_checksum_free( cs );
-	return 0;
+	errno = saved;
+	return ret;
 }
 
 lss_i32 store_put( myvcs_repo* repo, lss_cstr abs_path, lss_str out_hex )
 {
-	char	obj[ PATH_MAX ];
-	char	dir[ PATH_MAX ];
+	char		tmp[ PATH_MAX ];
+	char		obj[ PATH_MAX ];
+	char		dir[ PATH_MAX ];
+	GChecksum*	cs;
+	lss_i32		in;
+	lss_i32		out;
+	lss_i32		saved;
+	lss_bool	ok = lss_false;
+	lss_bool	exists = lss_false;
+	int			n;
 
 	do
 	{
@@ -238,15 +257,80 @@ lss_i32 store_put( myvcs_repo* repo, lss_cstr abs_path, lss_str out_hex )
 		return -1;
 	} while( lss_false );
 
-	if( -1 == store_hash_file( abs_path, out_hex ) )
+	n = snprintf( tmp, sizeof tmp, "%s/objects/%s", repo->dot_dir, STORE_TMP_NAME );
+	if( 0 > n || (size_t)n >= sizeof tmp )
+	{
+		errno = ENAMETOOLONG;
 		return -1;
-	if( -1 == store_obj_path( repo, out_hex, obj, sizeof obj, dir, sizeof dir ) )
+	}
+	in = open( abs_path, O_RDONLY | O_CLOEXEC );
+	if( -1 == in )
 		return -1;
-	if( 0 == access( obj, F_OK ) )
-		return 0;							/// 같은 내용이 이미 있다
-	if( -1 == mkdir( dir, 0755 ) && EEXIST != errno )
+	cs = g_checksum_new( G_CHECKSUM_SHA1 );
+	if( lss_null == cs )
+	{
+		close( in );
+		errno = ENOMEM;
 		return -1;
-	return store_copy_atomic( abs_path, dir, obj );
+	}
+	out = mkstemp( tmp );
+	if( -1 == out )
+	{
+		saved = errno;
+		g_checksum_free( cs );
+		close( in );
+		errno = saved;
+		return -1;
+	}
+
+	do
+	{
+		/// 원본은 한 번만 읽는다: 같은 바이트가 해시와 임시 파일로 간다
+		if( -1 == store_stream( in, out, cs ) )
+			break;
+		if( -1 == fchmod( out, 0644 ) )
+			break;
+		memcpy( out_hex, g_checksum_get_string( cs ), MV_HASH_LEN );
+		out_hex[ MV_HASH_LEN ] = '\0';
+		ok = lss_true;
+	} while( lss_false );
+
+	saved = errno;
+	g_checksum_free( cs );
+	close( in );
+	if( -1 == close( out ) && lss_true == ok )
+	{
+		saved = errno;
+		ok = lss_false;
+	}
+	if( lss_true == ok )
+	{
+		if( -1 == store_obj_path( repo, out_hex, obj, sizeof obj, dir, sizeof dir ) )
+		{
+			saved = errno;
+			ok = lss_false;
+		}
+		else if( 0 == access( obj, F_OK ) )
+			exists = lss_true;				/// 같은 내용이 이미 있다
+		else if( -1 == mkdir( dir, 0755 ) && EEXIST != errno )
+		{
+			saved = errno;
+			ok = lss_false;
+		}
+		else if( -1 == rename( tmp, obj ) )
+		{
+			saved = errno;
+			ok = lss_false;
+		}
+	}
+	if( lss_false == ok || lss_true == exists )
+		unlink( tmp );						/// 실패했거나 이미 있으면 임시 파일 정리
+	if( lss_false == ok )
+	{
+		errno = saved;
+		return -1;
+	}
+	return 0;
 }
 
 lss_i32 store_read( const myvcs_repo* repo, lss_cstr hex, lss_str* out_buf, lss_u64* out_len )
