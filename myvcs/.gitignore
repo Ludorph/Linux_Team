@@ -1,0 +1,4 @@
+*.o
+*.a
+/myvcs
+/tests/unit
