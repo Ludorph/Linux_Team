@@ -18,9 +18,9 @@ lss_i32 restore_file( myvcs_repo* repo, const mv_ignore* ig, lss_cstr path, lss_
 
 	do
 	{
-		if( lss_null != repo && lss_null != path && '\0' != path[ 0 ] )
+		if( lss_null != repo && lss_null != path && '\0' != path[ 0 ] && 0 <= repo->lock_fd )
 			break;
-		errno = EINVAL;
+		errno = ( lss_null != repo && repo->lock_fd < 0 ) ? EROFS : EINVAL;
 		return -1;
 	} while( lss_false );
 
@@ -46,13 +46,15 @@ lss_i32 restore_file( myvcs_repo* repo, const mv_ignore* ig, lss_cstr path, lss_
 		errno = EINVAL;
 		return -1;
 	}
-	if( lss_null != out_backup_seq )
-		*out_backup_seq = (lss_u32)backup;
 
 	/// 3. 대상이 현재와 같으면 할 일이 없다
 	cur = log_state_hash( repo, path );				/// lss_null 이면 없음
 	if( lss_null == cur ? 0 == strcmp( hash, "-" ) : 0 == strcmp( hash, cur ) )
+	{
+		if( lss_null != out_backup_seq )
+			*out_backup_seq = (lss_u32)backup;
 		return 0;
+	}
 
 	if( -1 == repo_abs_path( repo, path, apath, sizeof apath ) )
 		return -1;
@@ -68,5 +70,7 @@ lss_i32 restore_file( myvcs_repo* repo, const mv_ignore* ig, lss_cstr path, lss_
 	snprintf( aux, sizeof aux, "%u", (unsigned)from_seq );
 	if( -1 == log_append_snapshot( repo, MV_EV_RESTORE, path, aux, hash ) )
 		return -1;
+	if( lss_null != out_backup_seq )
+		*out_backup_seq = (lss_u32)backup;
 	return 0;
 }

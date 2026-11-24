@@ -44,9 +44,22 @@ static void test_restore_wrong_path_rejected( void )
 	ignore_free( ig ); repo_close( r );
 }
 
+static void test_restore_readonly_rejected( void )
+{
+	lss_str root = t_tmpdir( ); t_write( t_join( root, "a.txt" ), "v1" );
+	myvcs_init( root );													/// seq1 baseline v1, seq2 c0
+	t_write( t_join( root, "a.txt" ), "v2" );
+	myvcs_repo* r = repo_open( root, lss_false ); mv_ignore* ig = ignore_new( root );
+	lss_u32 backup = 0;
+	T_ASSERT( -1 == restore_file( r, ig, "a.txt", 1, &backup ) && EROFS == errno );
+	T_ASSERT_STR( "v2", t_read( t_join( root, "a.txt" ) ) );			/// 디스크는 그대로
+	ignore_free( ig ); repo_close( r );
+}
+
 void suite_restore( void )
 {
 	T_RUN( test_restore_and_undo );
 	T_RUN( test_restore_into_deleted_dir );
 	T_RUN( test_restore_wrong_path_rejected );
+	T_RUN( test_restore_readonly_rejected );
 }
