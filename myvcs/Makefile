@@ -1,3 +1,5 @@
+.DEFAULT_GOAL := all
+
 CC ?= cc
 CFLAGS = -std=gnu11 -Wall -Wextra -g -MMD -MP -I. $(shell pkg-config --cflags glib-2.0)
 LDLIBS = $(shell pkg-config --libs glib-2.0)
