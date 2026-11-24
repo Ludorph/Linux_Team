@@ -24,6 +24,7 @@ extern void suite_store( void );
 extern void suite_query( void );
 extern void suite_snapshot( void );
 extern void suite_diff( void );
+extern void suite_restore( void );
 
 static const t_suite g_suites[] =
 {
@@ -33,6 +34,7 @@ static const t_suite g_suites[] =
 	{ "query", suite_query },
 	{ "snapshot", suite_snapshot },
 	{ "diff", suite_diff },
+	{ "restore", suite_restore },
 	{ lss_null, lss_null }		/// 끝 표시. 비어 있는 배열은 C 에서 쓸 수 없어서 둔다
 };
 
