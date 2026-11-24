@@ -20,11 +20,13 @@ typedef struct t_suite
 
 extern void suite_ignore( void );
 extern void suite_repo_log( void );
+extern void suite_store( void );
 
 static const t_suite g_suites[] =
 {
 	{ "ignore", suite_ignore },
 	{ "repo_log", suite_repo_log },
+	{ "store", suite_store },
 	{ lss_null, lss_null }		/// 끝 표시. 비어 있는 배열은 C 에서 쓸 수 없어서 둔다
 };
 
