@@ -16,8 +16,8 @@ all: myvcs
 core/libmyvcs.a: $(CORE_OBJ)
 	$(AR) rcs $@ $^
 
-myvcs: cli/main.c core/libmyvcs.a
-	$(CC) $(CFLAGS) -o $@ cli/main.c core/libmyvcs.a $(LDLIBS)
+myvcs: cli/main.o core/libmyvcs.a
+	$(CC) $(CFLAGS) -o $@ cli/main.o core/libmyvcs.a $(LDLIBS)
 
 tests/unit: $(TEST_OBJ) core/libmyvcs.a
 	$(CC) $(CFLAGS) -o $@ $(TEST_OBJ) core/libmyvcs.a $(LDLIBS)
@@ -26,4 +26,4 @@ check: tests/unit myvcs
 	./tests/unit && bash tests/cli_test.sh
 
 clean:
-	rm -f core/*.o core/*.a tests/*.o core/*.d tests/*.d cli/*.d tests/unit myvcs
+	rm -f core/*.o core/*.a tests/*.o core/*.d tests/*.d cli/*.o cli/*.d tests/unit myvcs
