@@ -615,7 +615,10 @@ static lss_i32 diff_seq( const cli_ctx* ctx, lss_u32 seq )
 	}
 	do
 	{
-		if( -1 == log_prev_hash( &log, snap->path, seq, prev ) )
+		/// 이름 바꾸기는 옛 경로의 직전 버전과 비교한다(새 경로에는 그 전 기록이 없거나 다른 파일의 기록이다)
+		lss_cstr prev_path = ( MV_EV_RENAME == snap->event && lss_null != snap->old_path ) ? snap->old_path : snap->path;
+
+		if( -1 == log_prev_hash( &log, prev_path, seq, prev ) )
 		{
 			fprintf( stderr, "이전 버전을 찾지 못했어요: %s\n", strerror( errno ) );
 			break;
