@@ -12,7 +12,8 @@
 
 #include "repo_internal.h"
 
-#define REPO_V9FS_MAGIC		0x01021997
+#define REPO_V9FS_MAGIC		0x01021997	/// WSL 의 /mnt/c (9p)
+#define REPO_VBOXSF_MAGIC	0x786f4256	/// VirtualBox 공유 폴더
 
 /// 기본 무시 패턴 (ignore.c 의 내장 규칙과 같다)
 static lss_cstr g_default_ignore =
@@ -307,5 +308,7 @@ lss_bool repo_on_remote_fs( lss_cstr root )
 
 	if( lss_null == root || -1 == statfs( root, &sfs ) )
 		return lss_false;
-	return REPO_V9FS_MAGIC == (long)sfs.f_type ? lss_true : lss_false;
+	if( REPO_V9FS_MAGIC == (long)sfs.f_type || REPO_VBOXSF_MAGIC == (long)sfs.f_type )
+		return lss_true;
+	return lss_false;
 }

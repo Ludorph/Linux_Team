@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <poll.h>
 #include <signal.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -314,7 +315,7 @@ static lss_i32 cmd_watch( void )
 	if( -1 == cli_open( &ctx, lss_true ) )
 		return 1;
 	if( lss_true == repo_on_remote_fs( ctx.root ) )
-		puts( "경고: 이 폴더는 Windows 드라이브라 변경을 감지하지 못할 수 있어요" );
+		puts( "경고: 이 폴더는 Windows 드라이브 또는 VirtualBox 공유 폴더라 변경을 감지하지 못할 수 있어요" );
 
 	memset( &sa, 0, sizeof sa );
 	sa.sa_handler = cli_on_signal;
@@ -368,6 +369,12 @@ static lss_i32 cmd_watch( void )
 		}
 	}
 
+	/// 디바운스 대기 중인 변경도 버리지 않고 기록한다
+	if( -1 == watch_flush( w, INT64_MAX ) )
+	{
+		fprintf( stderr, "남은 변경을 기록하지 못했어요: %s\n", strerror( errno ) );
+		rc = 1;
+	}
 	puts( "감시를 멈췄어요" );
 	fflush( stdout );
 	watch_stop( w );
