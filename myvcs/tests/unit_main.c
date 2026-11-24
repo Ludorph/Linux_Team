@@ -18,8 +18,11 @@ typedef struct t_suite
 	void		( *fn )( void );
 } t_suite;
 
+extern void suite_ignore( void );
+
 static const t_suite g_suites[] =
 {
+	{ "ignore", suite_ignore },
 	{ lss_null, lss_null }		/// 끝 표시. 비어 있는 배열은 C 에서 쓸 수 없어서 둔다
 };
 
