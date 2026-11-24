@@ -457,3 +457,347 @@ void log_state_foreach( const myvcs_repo* repo, lss_cstr prefix,
 	}
 	g_list_free( keys );
 }
+
+/// ---- 읽기와 질의 ----
+
+/// ""(기록 없음)와 "-"(삭제됨)는 둘 다 "없음"
+static lss_bool log_hash_absent( lss_cstr h )
+{
+	return lss_null == h || '\0' == h[ 0 ] || 0 == strcmp( h, "-" );
+}
+
+/// 파싱한 레코드를 mv_entry 로 바꾼다. 문자열은 g_strdup 복사본이고 log_free 가 g_free 한다
+static void log_entry_from_rec( const struct log_rec* rec, mv_entry* e )
+{
+	memset( e, 0, sizeof *e );
+	if( 'S' == rec->kind )
+	{
+		e->kind = MV_ENTRY_SNAPSHOT;
+		e->snap.seq = rec->seq;
+		e->snap.time = rec->time;
+		e->snap.event = rec->event;
+		e->snap.path = g_strdup( rec->path );
+		e->snap.old_path = lss_null != rec->old_path ? g_strdup( rec->old_path ) : lss_null;
+		e->snap.restore_from = rec->restore_from;
+		snprintf( e->snap.hash, sizeof e->snap.hash, "%s", rec->hash );
+		return;
+	}
+	e->kind = MV_ENTRY_COMMIT;
+	e->commit.seq = rec->seq;
+	e->commit.time = rec->time;
+	e->commit.id = rec->commit_id;
+	e->commit.first_seq = rec->first_seq;
+	e->commit.last_seq = rec->last_seq;
+	e->commit.message = g_strdup( rec->message );
+}
+
+lss_i32 log_load( const myvcs_repo* repo, mv_log* out )
+{
+	char		path[ PATH_MAX ];
+	lss_str		buf = lss_null;
+	size_t		len = 0;
+	lss_str		p;
+	lss_str		end;
+	lss_u32		cap = 0;
+	int			n;
+
+	do
+	{
+		if( lss_null != repo && lss_null != out )
+			break;
+		errno = EINVAL;
+		return -1;
+	} while( lss_false );
+
+	out->entries = lss_null;
+	out->count = 0;
+
+	n = snprintf( path, sizeof path, "%s/log", repo->dot_dir );
+	if( 0 > n || (size_t)n >= sizeof path )
+	{
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	if( -1 == log_read_all( path, &buf, &len ) )
+		return ENOENT == errno ? 0 : -1;			/// log 가 없으면 빈 log
+
+	p = buf;
+	end = buf + len;
+	while( p < end )
+	{
+		lss_str			nl = memchr( p, '\n', (size_t)( end - p ) );
+		struct log_rec	rec;
+
+		if( lss_null == nl )
+			break;									/// 쓰다 만 마지막 줄은 무시
+		*nl = '\0';
+		if( 0 == log_parse_line( p, &rec ) )
+		{
+			if( out->count >= cap )
+			{
+				cap = 0 == cap ? 256 : cap * 2;
+				out->entries = g_renew( mv_entry, out->entries, cap );
+			}
+			log_entry_from_rec( &rec, &out->entries[ out->count ] );
+			out->count++;
+		}
+		p = nl + 1;
+	}
+	free( buf );
+	return 0;
+}
+
+void log_free( mv_log* log )
+{
+	lss_u32 i;
+
+	if( lss_null == log )
+		return;
+	for( i = 0; i < log->count; i++ )
+	{
+		mv_entry* e = &log->entries[ i ];
+
+		if( MV_ENTRY_SNAPSHOT == e->kind )
+		{
+			g_free( e->snap.path );
+			g_free( e->snap.old_path );
+		}
+		else
+			g_free( e->commit.message );
+	}
+	g_free( log->entries );
+	log->entries = lss_null;
+	log->count = 0;
+}
+
+const mv_snapshot* log_find_snapshot( const mv_log* log, lss_u32 seq )
+{
+	lss_u32 lo = 0;
+	lss_u32 hi;
+
+	if( lss_null == log || 0 == log->count )
+		return lss_null;
+	hi = log->count;								/// entries 는 seq 오름차순. [lo, hi) 이분 탐색
+	while( lo < hi )
+	{
+		lss_u32			mid = lo + ( hi - lo ) / 2;
+		const mv_entry*	e = &log->entries[ mid ];
+		lss_u32			s = MV_ENTRY_SNAPSHOT == e->kind ? e->snap.seq : e->commit.seq;
+
+		if( s == seq )
+			return MV_ENTRY_SNAPSHOT == e->kind ? &e->snap : lss_null;
+		if( s < seq )
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	return lss_null;
+}
+
+lss_i32 log_prev_hash( const mv_log* log, lss_cstr path, lss_u32 before_seq, lss_str out_hex )
+{
+	lss_u32 i;
+
+	do
+	{
+		if( lss_null != log && lss_null != path && lss_null != out_hex )
+			break;
+		errno = EINVAL;
+		return -1;
+	} while( lss_false );
+
+	out_hex[ 0 ] = '\0';
+	for( i = 0; i < log->count; i++ )
+	{
+		const mv_entry* e = &log->entries[ i ];
+
+		if( MV_ENTRY_SNAPSHOT != e->kind || e->snap.seq >= before_seq )
+			continue;
+		if( 0 == strcmp( e->snap.path, path ) )
+			snprintf( out_hex, MV_HASH_LEN + 1, "%s", e->snap.hash );
+		else if( MV_EV_RENAME == e->snap.event && 0 == strcmp( e->snap.old_path, path ) )
+			snprintf( out_hex, MV_HASH_LEN + 1, "-" );		/// 이름이 바뀌어 사라진 경로
+	}
+	return 0;
+}
+
+/// 범위 시작 전 상태 테이블에서 path 의 해시를 out(41바이트)에 복사한다. 없음이면 ""
+static void log_base_of( GHashTable* st, lss_cstr path, lss_str out )
+{
+	lss_cstr h = g_hash_table_lookup( st, path );
+
+	if( log_hash_absent( h ) )
+		out[ 0 ] = '\0';
+	else
+		snprintf( out, MV_HASH_LEN + 1, "%s", h );
+}
+
+static void log_change_clear( mv_change* ch )
+{
+	g_free( ch->path );
+	g_free( ch->old_path );
+	ch->path = lss_null;
+	ch->old_path = lss_null;
+}
+
+static gint log_change_cmp( gconstpointer a, gconstpointer b )
+{
+	return strcmp( ( (const mv_change*)a )->path, ( (const mv_change*)b )->path );
+}
+
+/// seq 가 [first, last] 인 S 레코드를 경로별로 묶는다. 결과는 경로 오름차순이고 log_changes_free 로 해제
+static lss_i32 log_group( const mv_log* log, lss_u32 first, lss_u32 last, mv_change** out, lss_u32* count )
+{
+	GHashTable*	before = g_hash_table_new_full( g_str_hash, g_str_equal, g_free, g_free );	/// 범위 시작 전 경로별 해시
+	GHashTable*	table = g_hash_table_new( g_str_hash, g_str_equal );						/// 키는 mv_change.path
+	GList*		vals;
+	GList*		it;
+	mv_change*	res;
+	lss_u32		kept = 0;
+	lss_u32		i;
+
+	for( i = 0; i < log->count; i++ )
+	{
+		const mv_snapshot*	s;
+		mv_change*			ch;
+
+		if( MV_ENTRY_SNAPSHOT != log->entries[ i ].kind )
+			continue;
+		s = &log->entries[ i ].snap;
+		if( s->seq < first )
+		{
+			if( MV_EV_RENAME == s->event )
+				g_hash_table_remove( before, s->old_path );
+			g_hash_table_replace( before, g_strdup( s->path ), g_strdup( s->hash ) );
+			continue;
+		}
+		if( s->seq > last )
+			continue;
+
+		ch = g_hash_table_lookup( table, s->path );
+		if( lss_null == ch )
+		{
+			ch = g_new0( mv_change, 1 );
+			ch->path = g_strdup( s->path );
+			log_base_of( before, s->path, ch->base_hash );
+			g_hash_table_insert( table, ch->path, ch );
+		}
+		if( MV_EV_RENAME == s->event )
+		{
+			mv_change*	oc = g_hash_table_lookup( table, s->old_path );
+			lss_str		orig;
+
+			if( oc == ch )
+				oc = lss_null;
+			if( lss_null != oc )
+			{
+				/// 범위 안에서 이미 쓰인 old 경로. 그 기준 해시와 원래 이름을 물려받고 항목은 없앤다
+				snprintf( ch->base_hash, sizeof ch->base_hash, "%s", oc->base_hash );
+				orig = g_strdup( lss_null != oc->old_path ? oc->old_path : s->old_path );
+				g_hash_table_remove( table, oc->path );
+				log_change_clear( oc );
+				g_free( oc );
+			}
+			else
+			{
+				log_base_of( before, s->old_path, ch->base_hash );
+				orig = g_strdup( s->old_path );
+			}
+			g_free( ch->old_path );
+			ch->old_path = orig;
+			ch->status = MV_CH_RENAMED;
+		}
+		snprintf( ch->cur_hash, sizeof ch->cur_hash, "%s", s->hash );
+		ch->snapshot_count++;
+		ch->last_seq = s->seq;
+	}
+
+	vals = g_hash_table_get_values( table );
+	res = g_new0( mv_change, g_hash_table_size( table ) + 1 );
+	for( it = vals; lss_null != it; it = it->next )
+	{
+		mv_change*	ch = it->data;
+		lss_bool	base_gone = log_hash_absent( ch->base_hash );
+		lss_bool	cur_gone = log_hash_absent( ch->cur_hash );
+
+		if( MV_CH_RENAMED != ch->status )
+		{
+			if( ( base_gone && cur_gone ) || ( !base_gone && !cur_gone && 0 == strcmp( ch->base_hash, ch->cur_hash ) ) )
+			{
+				log_change_clear( ch );				/// 달라진 게 없다
+				g_free( ch );
+				continue;
+			}
+			ch->status = base_gone ? MV_CH_ADDED : ( cur_gone ? MV_CH_DELETED : MV_CH_MODIFIED );
+		}
+		res[ kept++ ] = *ch;						/// 문자열 소유권이 res 로 넘어간다
+		g_free( ch );
+	}
+	g_list_free( vals );
+	g_hash_table_destroy( table );
+	g_hash_table_destroy( before );
+
+	if( 0 == kept )
+	{
+		g_free( res );
+		res = lss_null;
+	}
+	else
+		qsort( res, kept, sizeof *res, log_change_cmp );
+	*out = res;
+	*count = kept;
+	return 0;
+}
+
+lss_i32 log_pending( const mv_log* log, mv_change** out, lss_u32* count )
+{
+	lss_u32 first = 1;
+	lss_u32 i;
+
+	do
+	{
+		if( lss_null != log && lss_null != out && lss_null != count )
+			break;
+		errno = EINVAL;
+		return -1;
+	} while( lss_false );
+
+	for( i = 0; i < log->count; i++ )
+		if( MV_ENTRY_COMMIT == log->entries[ i ].kind )
+			first = log->entries[ i ].commit.seq + 1;		/// 마지막 커밋 레코드 다음부터
+	return log_group( log, first, 0xFFFFFFFFU, out, count );
+}
+
+lss_i32 log_commit_changes( const mv_log* log, lss_u32 commit_id, mv_change** out, lss_u32* count )
+{
+	lss_u32 i;
+
+	do
+	{
+		if( lss_null != log && lss_null != out && lss_null != count )
+			break;
+		errno = EINVAL;
+		return -1;
+	} while( lss_false );
+
+	for( i = 0; i < log->count; i++ )
+	{
+		const mv_entry* e = &log->entries[ i ];
+
+		if( MV_ENTRY_COMMIT == e->kind && e->commit.id == commit_id )
+			return log_group( log, e->commit.first_seq, e->commit.last_seq, out, count );
+	}
+	errno = ENOENT;
+	return -1;
+}
+
+void log_changes_free( mv_change* changes, lss_u32 count )
+{
+	lss_u32 i;
+
+	if( lss_null == changes )
+		return;
+	for( i = 0; i < count; i++ )
+		log_change_clear( &changes[ i ] );
+	g_free( changes );
+}
