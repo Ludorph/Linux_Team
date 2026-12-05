@@ -33,7 +33,7 @@ static void gv_on_retry( GtkButton* btn, lss_ptr ud )
 static void gv_on_other_folder( GtkButton* btn, lss_ptr ud )
 {
 	( void )btn;
-	gv_window_show_page( ud, GV_PAGE_START );			/// 폴더 선택은 Task 4
+	gv_start_pick_folder( ud );
 }
 
 static GtkWidget* gv_build_error_page( gv_app* a )
@@ -75,9 +75,9 @@ void gv_window_build( gv_app* a )
 	adw_header_bar_set_title_widget( ADW_HEADER_BAR( header ), title );
 
 	gtk_stack_set_transition_type( GTK_STACK( pages ), GTK_STACK_TRANSITION_TYPE_CROSSFADE );
-	gtk_stack_add_named( GTK_STACK( pages ),
-		gv_status_page( "folder-symbolic", "버전을 기록할 폴더를 골라 주세요",
-			"파일을 저장할 때마다 자동으로 기록돼요" ), GV_PAGE_START );
+	adw_header_bar_pack_start( ADW_HEADER_BAR( header ), gv_folder_button_new( a ) );
+
+	gtk_stack_add_named( GTK_STACK( pages ), gv_start_page_new( a ), GV_PAGE_START );
 	gtk_stack_add_named( GTK_STACK( pages ), placeholder, GV_PAGE_MAIN );
 	gtk_stack_add_named( GTK_STACK( pages ), gv_build_error_page( a ), GV_PAGE_ERROR );
 	gtk_stack_set_visible_child_name( GTK_STACK( pages ), GV_PAGE_START );
@@ -104,6 +104,8 @@ void gv_window_show_page( gv_app* a, lss_cstr name )
 	/// 저장소가 열려 있지 않은 페이지에서는 헤더 부제(폴더 경로)를 비운다
 	if( 0 != g_strcmp0( name, GV_PAGE_MAIN ) )
 		adw_window_title_set_subtitle( a->title, "" );
+	if( 0 == g_strcmp0( name, GV_PAGE_START ) )
+		gv_start_refresh( a );							/// 최근 폴더 목록을 최신으로
 }
 
 void gv_window_show_error( gv_app* a, lss_cstr title, lss_cstr desc, lss_bool retry )

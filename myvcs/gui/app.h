@@ -34,6 +34,12 @@ struct gv_app
 	GtkWidget*			error_retry;
 	GtkLabel*			main_placeholder;	/// Task 5 에서 실제 화면으로 바뀐다
 
+	/// 시작 화면과 폴더 메뉴 (start.c)
+	lss_str				recent_path;		/// 최근 폴더 ini (XDG 설정 폴더/myvcs/recent.ini)
+	GtkWidget*			recent_group;
+	GtkListBox*			recent_list;
+	GtkMenuButton*		folder_btn;
+
 	/// 열린 저장소 (main.c)
 	lss_str				root;				/// 마지막으로 열려고 한 폴더 (다시 시도용)
 	gv_model*			model;
@@ -50,6 +56,16 @@ extern lss_i32		gv_app_open_repo( gv_app* a, lss_cstr root );
 extern void			gv_app_close_repo( gv_app* a );
 extern void			gv_app_refresh( gv_app* a );
 extern void			gv_app_add_refresh( gv_app* a, gv_refresh_fn fn, lss_ptr ud );
+
+/// start.c
+extern GtkWidget*	gv_start_page_new( gv_app* a );
+extern void			gv_start_refresh( gv_app* a );
+extern void			gv_start_pick_folder( gv_app* a );
+/// 고른 폴더를 조사해서 저장소가 있으면 열고(상위 폴더 저장소 포함), 없으면 새로 시작할지 묻는다
+extern void			gv_app_choose_folder( gv_app* a, lss_cstr path );
+extern void			gv_start_install_actions( gv_app* a );
+extern GtkWidget*	gv_folder_button_new( gv_app* a );
+extern void			gv_folder_button_update( gv_app* a );
 
 /// window.c
 extern void			gv_window_build( gv_app* a );

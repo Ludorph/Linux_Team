@@ -9,6 +9,7 @@
 #include <glib-unix.h>
 
 #include "app.h"
+#include "recent.h"
 
 typedef struct gv_refresher
 {
@@ -169,6 +170,7 @@ lss_i32 gv_app_open_repo( gv_app* a, lss_cstr root )
 	if( lss_null == a->model )
 	{
 		err = errno;
+		gv_folder_button_update( a );
 		gv_show_open_error( a, err );
 		errno = err;
 		return -1;
@@ -185,6 +187,7 @@ lss_i32 gv_app_open_repo( gv_app* a, lss_cstr root )
 		err = errno;
 		gv_model_close( a->model );
 		a->model = lss_null;
+		gv_folder_button_update( a );
 		msg = gv_errno_message( err );
 		gv_window_show_error( a, "변경 감시를 시작하지 못했어요", msg, lss_true );
 		g_free( msg );
@@ -199,6 +202,9 @@ lss_i32 gv_app_open_repo( gv_app* a, lss_cstr root )
 	g_debug( "opened %s (watching %u folders)", gv_model_root( a->model ), watch_dir_count( a->watcher ) );
 	if( lss_true == repo_on_remote_fs( gv_model_root( a->model ) ) )
 		gv_app_warn( a, "이 폴더는 Windows 드라이브라 변경을 감지하지 못할 수 있어요" );
+	if( -1 == gv_recent_push( a->recent_path, gv_model_root( a->model ) ) )
+		g_warning( "최근 폴더를 저장하지 못했어요: %s", g_strerror( errno ) );
+	gv_folder_button_update( a );
 	gv_app_refresh( a );
 	return 0;
 }
@@ -254,6 +260,7 @@ static void gv_ensure_window( gv_app* a )
 {
 	if( lss_null != a->win )
 		return;
+	gv_start_install_actions( a );						/// 폴더 메뉴가 액션 상태를 보므로 창보다 먼저
 	gv_window_build( a );
 	gv_app_add_refresh( a, gv_refresh_placeholder, lss_null );
 }
@@ -267,7 +274,7 @@ static void gv_on_activate( GApplication* app, lss_ptr ud )
 	gtk_window_present( a->win );
 }
 
-/// myvcs-gui <폴더> 로 실행하면 그 폴더를 바로 연다
+/// myvcs-gui <폴더> 로 실행하면 그 폴더를 바로 연다 (저장소가 없으면 새로 시작할지 묻는다)
 static void gv_on_open( GApplication* app, GFile** files, gint n, lss_cstr hint, lss_ptr ud )
 {
 	gv_app*	a = ud;
@@ -281,7 +288,7 @@ static void gv_on_open( GApplication* app, GFile** files, gint n, lss_cstr hint,
 		return;
 	path = g_file_get_path( files[ 0 ] );
 	if( lss_null != path )
-		gv_app_open_repo( a, path );
+		gv_app_choose_folder( a, path );
 	g_free( path );
 }
 
@@ -306,6 +313,8 @@ lss_i32 main( lss_i32 argc, lss_str* argv )
 	lss_i32	ret;
 
 	a.refreshers = g_array_new( FALSE, FALSE, sizeof( gv_refresher ) );
+	/// 가변 인자의 끝 표시는 포인터여야 한다: lss_null 은 정수 0 이라 NULL 을 쓴다
+	a.recent_path = g_build_filename( g_get_user_config_dir( ), "myvcs", "recent.ini", NULL );
 	/// 저장소마다 잠금이 따로 있으므로 실행마다 독립된 앱으로 둔다 (D-Bus 단일 인스턴스 사용 안 함)
 	/// style.css 는 AdwApplication 이 리소스 기본 경로(앱 id 에서 유도)에서 자동으로 로드한다
 	a.app = adw_application_new( GV_APP_ID, G_APPLICATION_HANDLES_OPEN | G_APPLICATION_NON_UNIQUE );
@@ -321,5 +330,6 @@ lss_i32 main( lss_i32 argc, lss_str* argv )
 	g_object_unref( a.app );
 	g_array_free( a.refreshers, TRUE );
 	g_free( a.root );
+	g_free( a.recent_path );
 	return ret;
 }
