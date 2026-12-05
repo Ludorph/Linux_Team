@@ -472,7 +472,9 @@ lss_i32 gv_commit( gv_model* m, mv_watcher* w, lss_cstr message )
 		errno = EINVAL;
 		return -1;
 	}
-	/// 저장 직후(디바운스 대기 중)에 커밋해도 그 변경이 빠지지 않게 먼저 기록한다
+	/// 저장 직후(아직 읽지 않은 이벤트, 디바운스 대기 중)에 커밋해도 그 변경이 빠지지 않게 먼저 기록한다
+	if( lss_null != w )
+		watch_handle_events( w, mv_now_ms( ) );
 	if( lss_null != w && -1 == watch_flush( w, INT64_MAX ) )
 	{
 		saved = errno;

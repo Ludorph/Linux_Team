@@ -4,6 +4,7 @@
 #include <adwaita.h>
 
 #include "../lss_types.h"
+#include "model.h"
 
 #define GV_APP_ID			"kr.ac.yuhan.myvcs"		/// 임시값
 #define GV_APP_NAME			"myvcs"
@@ -13,17 +14,51 @@
 #define GV_PAGE_MAIN		"main"
 #define GV_PAGE_ERROR		"error"
 
-/// 화면 모듈들이 공유하는 앱 상태. 이후 Task 에서 필드를 추가한다
-typedef struct gv_app
+typedef struct gv_app gv_app;
+
+/// 모델이 다시 읽힌 뒤 불리는 화면 갱신 함수 (Task 5~9 의 화면 모듈이 등록한다)
+typedef void ( *gv_refresh_fn )( gv_app* a, lss_ptr ud );
+
+/// 화면 모듈들이 공유하는 앱 상태
+struct gv_app
 {
 	AdwApplication*		app;
+
+	/// 창 (window.c)
 	GtkWindow*			win;
 	AdwHeaderBar*		header;
+	AdwWindowTitle*		title;
 	AdwToastOverlay*	toasts;
 	GtkStack*			pages;
-} gv_app;
+	AdwStatusPage*		error_page;
+	GtkWidget*			error_retry;
+	GtkLabel*			main_placeholder;	/// Task 5 에서 실제 화면으로 바뀐다
 
+	/// 열린 저장소 (main.c)
+	lss_str				root;				/// 마지막으로 열려고 한 폴더 (다시 시도용)
+	gv_model*			model;
+	mv_watcher*			watcher;
+	guint				fd_src;				/// inotify fd 감시 소스
+	guint				flush_src;			/// 디바운스 마감 타이머
+	guint				refresh_idle;		/// 화면 갱신 예약 (여러 스냅샷 → 1회)
+	lss_bool			starting;			/// watch_start 의 시작 스캔 중
+	GArray*				refreshers;			/// struct gv_refresher
+};
+
+/// main.c
+extern lss_i32		gv_app_open_repo( gv_app* a, lss_cstr root );
+extern void			gv_app_close_repo( gv_app* a );
+extern void			gv_app_refresh( gv_app* a );
+extern void			gv_app_add_refresh( gv_app* a, gv_refresh_fn fn, lss_ptr ud );
+
+/// window.c
+extern void			gv_window_build( gv_app* a );
+extern void			gv_window_show_page( gv_app* a, lss_cstr name );
+/// 오류 페이지. retry 가 lss_true 면 "다시 시도" 버튼을 보인다
+extern void			gv_window_show_error( gv_app* a, lss_cstr title, lss_cstr desc, lss_bool retry );
 /// 창 아래쪽에 짧은 알림을 띄운다
-extern void		gv_app_toast( gv_app* a, lss_cstr text );
+extern void			gv_app_toast( gv_app* a, lss_cstr text );
+/// 경고 (감시 폴더 수 초과, Windows 드라이브 등). Task 5 의 배너가 생기기 전까지는 토스트로 보인다
+extern void			gv_app_warn( gv_app* a, lss_cstr text );
 
 #endif	/// #ifndef __MYVCS_GUI_APP_H__
