@@ -159,6 +159,8 @@ lss_i32 gv_app_open_repo( gv_app* a, lss_cstr root )
 	} while( lss_false );
 
 	gv_app_close_repo( a );
+	if( lss_null != a->warn_banner )
+		adw_banner_set_revealed( a->warn_banner, FALSE );	/// 이전 폴더의 경고는 지운다
 	{
 		lss_str keep = g_strdup( root );				/// root 가 a->root 자신일 수도 있다
 
@@ -240,29 +242,55 @@ void gv_app_close_repo( gv_app* a )
 
 /// ---- 앱 수명 주기 ----
 
-/// 임시 메인 화면: 요약 숫자만 보인다 (Task 5 에서 실제 화면으로 바뀐다)
-static void gv_refresh_placeholder( gv_app* a, lss_ptr ud )
+/// 개발용: MYVCS_SCREENSHOT=<png 경로> 로 실행하면 MYVCS_SCREENSHOT_DELAY(ms, 기본 1500) 뒤
+/// 창을 PNG 로 저장하고 종료한다. 화면을 사람 눈 없이 확인하는 데 쓴다
+static gboolean gv_on_screenshot( lss_ptr ud )
 {
-	gv_summary	s;
-	lss_str		text;
+	gv_app*				a = ud;
+	lss_cstr			path = g_getenv( "MYVCS_SCREENSHOT" );
+	GdkPaintable*		paintable;
+	GtkSnapshot*		snap;
+	GskRenderNode*		node;
+	GdkTexture*			tex;
+	lss_i32				w;
+	lss_i32				h;
 
-	( void )ud;
-	if( lss_null == a->model )
-		return;
-	s = gv_model_summary( a->model );
-	text = g_strdup_printf( "커밋 %u개 · 미커밋 스냅샷 %u개 · 감시 중인 파일 %u개", s.commits, s.pending, s.tracked );
-	gtk_label_set_text( a->main_placeholder, text );
-	g_debug( "summary: commits=%u pending=%u tracked=%u", s.commits, s.pending, s.tracked );
-	g_free( text );
+	w = gtk_widget_get_width( GTK_WIDGET( a->win ) );
+	h = gtk_widget_get_height( GTK_WIDGET( a->win ) );
+	paintable = gtk_widget_paintable_new( GTK_WIDGET( a->win ) );
+	snap = gtk_snapshot_new( );
+	gdk_paintable_snapshot( paintable, GDK_SNAPSHOT( snap ), w, h );
+	node = gtk_snapshot_free_to_node( snap );
+	if( lss_null != node )
+	{
+		tex = gsk_renderer_render_texture( gtk_native_get_renderer( GTK_NATIVE( a->win ) ), node, lss_null );
+		g_debug( "screenshot %dx%d -> %s (%s)", w, h, path,
+			gdk_texture_save_to_png( tex, path ) ? "ok" : "failed" );
+		g_object_unref( tex );
+		gsk_render_node_unref( node );
+	}
+	g_object_unref( paintable );
+	g_application_quit( G_APPLICATION( a->app ) );
+	return G_SOURCE_REMOVE;
 }
 
 static void gv_ensure_window( gv_app* a )
 {
+	lss_cstr shot;
+
 	if( lss_null != a->win )
 		return;
 	gv_start_install_actions( a );						/// 폴더 메뉴가 액션 상태를 보므로 창보다 먼저
 	gv_window_build( a );
-	gv_app_add_refresh( a, gv_refresh_placeholder, lss_null );
+
+	shot = g_getenv( "MYVCS_SCREENSHOT" );
+	if( lss_null != shot && '\0' != shot[ 0 ] )
+	{
+		lss_cstr	delay = g_getenv( "MYVCS_SCREENSHOT_DELAY" );
+		guint		ms = lss_null != delay ? (guint)g_ascii_strtoull( delay, lss_null, 10 ) : 1500;
+
+		g_timeout_add( ms, gv_on_screenshot, a );
+	}
 }
 
 static void gv_on_activate( GApplication* app, lss_ptr ud )

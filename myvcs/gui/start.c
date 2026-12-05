@@ -273,6 +273,13 @@ static void gv_act_show_folder( GSimpleAction* act, GVariant* param, lss_ptr ud 
 	g_object_unref( folder );
 }
 
+static void gv_act_commit( GSimpleAction* act, GVariant* param, lss_ptr ud )
+{
+	( void )act;
+	( void )param;
+	gv_app_request_commit( ud );
+}
+
 void gv_start_install_actions( gv_app* a )
 {
 	static const GActionEntry entries[] =
@@ -280,11 +287,15 @@ void gv_start_install_actions( gv_app* a )
 		{ .name = "open-recent", .activate = gv_act_open_recent, .parameter_type = "s" },
 		{ .name = "open-folder", .activate = gv_act_open_folder },
 		{ .name = "show-folder", .activate = gv_act_show_folder },
+		{ .name = "commit", .activate = gv_act_commit },
 	};
-	static const lss_cstr open_accels[] = { "<Control>o", lss_null };
+	/// 액셀 배열은 lss_null 이 아니라 NULL 로 끝낸다 (포인터 배열의 끝 표시)
+	static const lss_cstr open_accels[] = { "<Control>o", NULL };
+	static const lss_cstr commit_accels[] = { "<Control>Return", NULL };
 
 	g_action_map_add_action_entries( G_ACTION_MAP( a->app ), entries, G_N_ELEMENTS( entries ), a );
 	gtk_application_set_accels_for_action( GTK_APPLICATION( a->app ), "app.open-folder", open_accels );
+	gtk_application_set_accels_for_action( GTK_APPLICATION( a->app ), "app.commit", commit_accels );
 }
 
 GtkWidget* gv_folder_button_new( gv_app* a )

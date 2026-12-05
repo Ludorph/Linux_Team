@@ -2,9 +2,10 @@
  * AdwApplication 이 리소스 기본 경로(/kr/ac/yuhan/myvcs)의 style.css 를 자동으로 로드한다.
  * 색은 libadwaita 변수만 쓴다 (다크 모드 자동 대응). */
 
-/* 헤더바의 실시간 표시 (Task 5) */
-.pill {
-	padding: 2px 10px;
+/* ---- 헤더의 실시간 표시 ----
+ * 주의: libadwaita 에 버튼 스타일 클래스 .pill 이 이미 있다. 같은 이름을 쓰면 그 버튼들의 색을 덮어쓴다 */
+.live-pill {
+	padding: 3px 10px;
 	border-radius: 999px;
 	background-color: alpha(@window_fg_color, 0.08);
 	font-size: 0.9em;
@@ -27,4 +28,29 @@
 	0% { opacity: 1; }
 	50% { opacity: 0.3; }
 	100% { opacity: 1; }
+}
+
+/* ---- 경고 배너 (AdwBanner 는 기본이 중립 색이라 경고 색을 입힌다) ---- */
+banner.warning-banner > revealer > widget {
+	background-color: alpha(@warning_color, 0.18);
+}
+
+/* ---- 요약 카드 ---- */
+.summary-row {
+	margin: 12px 12px 0 12px;
+}
+
+.summary-card {
+	padding: 12px 16px;
+}
+
+.summary-value {
+	font-size: 1.6em;
+	font-weight: 700;
+	font-feature-settings: "tnum";
+}
+
+/* ---- 본문 ---- */
+.main-paned {
+	margin-top: 12px;
 }

@@ -32,7 +32,29 @@ struct gv_app
 	GtkStack*			pages;
 	AdwStatusPage*		error_page;
 	GtkWidget*			error_retry;
-	GtkLabel*			main_placeholder;	/// Task 5 에서 실제 화면으로 바뀐다
+
+	/// 헤더: 가운데는 페이지에 따라 창 제목 ↔ 탭 전환, 오른쪽은 실시간 표시와 커밋하기
+	GtkStack*			title_stack;
+	AdwViewStack*		views;				/// 타임라인 / 커밋 / 변경사항
+	GtkWidget*			live_pill;
+	GtkWidget*			live_dot;
+	GtkLabel*			live_label;
+	GtkWidget*			commit_btn;
+
+	/// 배너와 요약 카드
+	AdwBanner*			pending_banner;
+	AdwBanner*			warn_banner;
+	GtkLabel*			card_commits;
+	GtkLabel*			card_pending;
+	GtkLabel*			card_tracked;
+	GtkLabel*			card_last;
+	guint				clock_src;			/// "마지막 변경 N분 전" 을 30초마다 다시 쓴다
+
+	/// 화면 모듈이 채우는 빈 자리 (Task 6, 7, 9)
+	GtkBox*				timeline_slot;
+	GtkBox*				commits_slot;
+	GtkBox*				changes_slot;
+	GtkBox*				detail_slot;
 
 	/// 시작 화면과 폴더 메뉴 (start.c)
 	lss_str				recent_path;		/// 최근 폴더 ini (XDG 설정 폴더/myvcs/recent.ini)
@@ -74,7 +96,9 @@ extern void			gv_window_show_page( gv_app* a, lss_cstr name );
 extern void			gv_window_show_error( gv_app* a, lss_cstr title, lss_cstr desc, lss_bool retry );
 /// 창 아래쪽에 짧은 알림을 띄운다
 extern void			gv_app_toast( gv_app* a, lss_cstr text );
-/// 경고 (감시 폴더 수 초과, Windows 드라이브 등). Task 5 의 배너가 생기기 전까지는 토스트로 보인다
+/// 경고 (감시 폴더 수 초과, Windows 드라이브 등). 헤더 아래 경고 배너에 보인다
 extern void			gv_app_warn( gv_app* a, lss_cstr text );
+/// 커밋하기 버튼·배너·단축키가 부른다. 미커밋이 없으면 토스트로 안내 (커밋 창은 Task 8)
+extern void			gv_app_request_commit( gv_app* a );
 
 #endif	/// #ifndef __MYVCS_GUI_APP_H__
