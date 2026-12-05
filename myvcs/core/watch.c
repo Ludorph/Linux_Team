@@ -303,6 +303,8 @@ static void watch_on_dir( mv_watcher* w, lss_u32 mask, lss_cstr rel, lss_i64 now
 /// IN_Q_OVERFLOW: 이벤트를 잃었으니 watch 를 다시 걸고 전체를 한 번 훑는다
 static void watch_on_overflow( mv_watcher* w, lss_i64 now_ms )
 {
+	/// 디버그 출력(G_MESSAGES_DEBUG=myvcs)에서만 보인다. 확인 스크립트가 넘침이 실제로 났는지 본다
+	g_log( "myvcs", G_LOG_LEVEL_DEBUG, "watch: event queue overflow, rescanning" );
 	g_hash_table_remove_all( w->pending );
 	watch_add_tree( w, "", lss_false, now_ms );
 	if( -1 == snapshot_rescan( w->repo, w->ig, lss_false, w->cb.on_snapshot, w->cb.ud ) )

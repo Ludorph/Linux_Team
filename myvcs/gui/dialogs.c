@@ -403,7 +403,25 @@ void gv_dialogs_debug( gv_app* a )
 		return;
 	g_debug( "debug action: %s", action );
 
-	if( 0 == strcmp( action, "commit" ) )
+	if( lss_null != ( arg = gv_action_arg( action, "stall" ) ) )
+	{
+		/// 메인 루프를 멈춰 inotify 큐를 넘치게 한다 (넘침 → 전체 재확인 → 화면 갱신 확인용)
+		g_usleep( (gulong)g_ascii_strtoull( arg, lss_null, 10 ) * 1000 );
+		g_debug( "stall: resumed" );
+	}
+	else if( 0 == strcmp( action, "shortcuts" ) )
+	{
+		GtkShortcutsWindow* help = gtk_application_window_get_help_overlay( GTK_APPLICATION_WINDOW( a->win ) );
+
+		g_debug( "shortcuts window: %s", lss_null != help ? "found" : "missing" );
+		gtk_widget_activate_action( GTK_WIDGET( a->win ), "win.show-help-overlay", lss_null );
+	}
+	else if( lss_null != ( arg = gv_action_arg( action, "tab" ) ) )
+	{
+		g_action_group_activate_action( G_ACTION_GROUP( a->app ), "tab", g_variant_new_string( arg ) );
+		g_debug( "tab now: %s", adw_view_stack_get_visible_child_name( a->views ) );
+	}
+	else if( 0 == strcmp( action, "commit" ) )
 		gv_dialog_commit( a );
 	else if( 0 == strcmp( action, "commit-empty" ) )
 	{

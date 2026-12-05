@@ -2,5 +2,6 @@
 <gresources>
 	<gresource prefix="/kr/ac/yuhan/myvcs">
 		<file>style.css</file>
+		<file>gtk/help-overlay.ui</file>
 	</gresource>
 </gresources>

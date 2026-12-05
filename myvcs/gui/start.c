@@ -280,6 +280,20 @@ static void gv_act_commit( GSimpleAction* act, GVariant* param, lss_ptr ud )
 	gv_app_request_commit( ud );
 }
 
+/// Ctrl+1/2/3: 탭 전환 (저장소가 열려 있을 때만)
+static void gv_act_tab( GSimpleAction* act, GVariant* param, lss_ptr ud )
+{
+	gv_app*		a = ud;
+	lss_cstr	name = g_variant_get_string( param, lss_null );
+
+	( void )act;
+	if( lss_null == a->model || lss_null == a->views )
+		return;
+	if( lss_null == adw_view_stack_get_child_by_name( a->views, name ) )
+		return;
+	adw_view_stack_set_visible_child_name( a->views, name );
+}
+
 void gv_start_install_actions( gv_app* a )
 {
 	static const GActionEntry entries[] =
@@ -288,14 +302,23 @@ void gv_start_install_actions( gv_app* a )
 		{ .name = "open-folder", .activate = gv_act_open_folder },
 		{ .name = "show-folder", .activate = gv_act_show_folder },
 		{ .name = "commit", .activate = gv_act_commit },
+		{ .name = "tab", .activate = gv_act_tab, .parameter_type = "s" },
 	};
 	/// 액셀 배열은 lss_null 이 아니라 NULL 로 끝낸다 (포인터 배열의 끝 표시)
 	static const lss_cstr open_accels[] = { "<Control>o", NULL };
-	static const lss_cstr commit_accels[] = { "<Control>Return", NULL };
+	static const lss_cstr commit_accels[] = { "<Control>Return", "<Control>KP_Enter", NULL };
+	static const lss_cstr tab1[] = { "<Control>1", NULL };
+	static const lss_cstr tab2[] = { "<Control>2", NULL };
+	static const lss_cstr tab3[] = { "<Control>3", NULL };
+	GtkApplication* app = GTK_APPLICATION( a->app );
 
 	g_action_map_add_action_entries( G_ACTION_MAP( a->app ), entries, G_N_ELEMENTS( entries ), a );
-	gtk_application_set_accels_for_action( GTK_APPLICATION( a->app ), "app.open-folder", open_accels );
-	gtk_application_set_accels_for_action( GTK_APPLICATION( a->app ), "app.commit", commit_accels );
+	gtk_application_set_accels_for_action( app, "app.open-folder", open_accels );
+	gtk_application_set_accels_for_action( app, "app.commit", commit_accels );
+	gtk_application_set_accels_for_action( app, "app.tab::timeline", tab1 );
+	gtk_application_set_accels_for_action( app, "app.tab::commits", tab2 );
+	gtk_application_set_accels_for_action( app, "app.tab::changes", tab3 );
+	/// Ctrl+? 와 win.show-help-overlay 는 GtkApplication 이 리소스의 gtk/help-overlay.ui 로 붙여 준다
 }
 
 GtkWidget* gv_folder_button_new( gv_app* a )
@@ -365,6 +388,13 @@ void gv_folder_button_update( gv_app* a )
 	g_menu_append( actions, "다른 폴더 열기…", "app.open-folder" );
 	g_menu_append( actions, "폴더 위치 열기", "app.show-folder" );
 	g_menu_append_section( menu, lss_null, G_MENU_MODEL( actions ) );
+	{
+		GMenu* help = g_menu_new( );
+
+		g_menu_append( help, "키보드 단축키", "win.show-help-overlay" );
+		g_menu_append_section( menu, lss_null, G_MENU_MODEL( help ) );
+		g_object_unref( help );
+	}
 
 	gtk_menu_button_set_menu_model( a->folder_btn, G_MENU_MODEL( menu ) );
 	show = g_action_map_lookup_action( G_ACTION_MAP( a->app ), "show-folder" );

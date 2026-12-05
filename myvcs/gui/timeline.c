@@ -59,30 +59,86 @@ static lss_i64 gv_now( void )
 	return g_get_real_time( ) / G_USEC_PER_SEC;
 }
 
-/// 왼쪽 세로 줄과 점: [줄] (점) [줄]
+/// 왼쪽 세로 줄과 점 (cairo). 행 높이 전체에 줄을 그려 행과 행 사이가 끊기지 않는다.
+/// 색은 CSS 에서 받는다: 점 = 이 위젯의 color(.tl-rail.commit 등), 줄 = 부모 상자의 color(.tl-rail-box)
+#define GV_RAIL_TOP		1
+#define GV_RAIL_BOTTOM	2
+#define GV_RAIL_CHILD	4		/// 자식 행: 점은 오른쪽으로 들여 쓰고 왼쪽에 본줄 자리를 둔다
+#define GV_RAIL_TRUNK	8		/// 자식 행에서 본줄을 행 높이 전체로 이어 그린다
+#define GV_RAIL_W		22		/// 본줄 칸 폭 (자식 행은 이 두 배)
+
+static void gv_draw_rail( GtkDrawingArea* area, cairo_t* cr, int w, int h, lss_ptr ud )
+{
+	lss_i32		ends = GPOINTER_TO_INT( ud );
+	GtkWidget*	self = GTK_WIDGET( area );
+	lss_bool	filled = gtk_widget_has_css_class( self, "commit" ) ? lss_true : lss_false;
+	gdouble		r = lss_true == filled ? 6.0 : 4.5;			/// 커밋은 큰 채운 점, 나머지는 작은 빈 원
+	gdouble		x = 0 != ( ends & GV_RAIL_CHILD ) ? GV_RAIL_W * 1.5 : w / 2.0;
+	gdouble		y = h / 2.0;
+	GdkRGBA		dot;
+	GdkRGBA		line;
+
+	gtk_widget_get_color( self, &dot );
+	gtk_widget_get_color( gtk_widget_get_parent( self ), &line );
+
+	/// 세로 줄: 점 위·아래 (첫 행은 위, 마지막 행은 아래를 비운다)
+	gdk_cairo_set_source_rgba( cr, &line );
+	cairo_set_line_width( cr, 2.0 );
+	if( 0 != ( ends & GV_RAIL_TRUNK ) )
+	{
+		cairo_move_to( cr, GV_RAIL_W / 2.0, 0 );
+		cairo_line_to( cr, GV_RAIL_W / 2.0, h );
+	}
+	if( 0 != ( ends & GV_RAIL_TOP ) )
+	{
+		cairo_move_to( cr, x, 0 );
+		cairo_line_to( cr, x, y - r - 2.0 );
+	}
+	if( 0 != ( ends & GV_RAIL_BOTTOM ) )
+	{
+		cairo_move_to( cr, x, y + r + 2.0 );
+		cairo_line_to( cr, x, h );
+	}
+	cairo_stroke( cr );
+
+	gdk_cairo_set_source_rgba( cr, &dot );
+	cairo_arc( cr, x, y, r, 0, 2 * G_PI );
+	if( lss_true == filled )
+		cairo_fill( cr );
+	else
+	{
+		cairo_set_line_width( cr, 2.0 );
+		cairo_stroke( cr );
+	}
+}
+
 static GtkWidget* gv_rail( lss_cstr dot_class, lss_bool top, lss_bool bottom )
 {
-	GtkWidget* rail = gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 );
-	GtkWidget* up = gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 );
-	GtkWidget* dot = gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 );
-	GtkWidget* down = gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 );
+	GtkWidget*	box = gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 );
+	GtkWidget*	area = gtk_drawing_area_new( );
+	lss_i32		ends = ( lss_true == top ? GV_RAIL_TOP : 0 ) | ( lss_true == bottom ? GV_RAIL_BOTTOM : 0 );
 
-	gtk_widget_add_css_class( rail, "tl-rail" );
-	gtk_widget_add_css_class( up, "tl-line" );
-	gtk_widget_add_css_class( down, "tl-line" );
-	gtk_widget_add_css_class( dot, "tl-dot" );
-	gtk_widget_add_css_class( dot, dot_class );
-	gtk_widget_set_halign( up, GTK_ALIGN_CENTER );
-	gtk_widget_set_halign( dot, GTK_ALIGN_CENTER );
-	gtk_widget_set_halign( down, GTK_ALIGN_CENTER );
-	gtk_widget_set_vexpand( up, TRUE );
-	gtk_widget_set_vexpand( down, TRUE );
-	gtk_widget_set_opacity( up, lss_true == top ? 1.0 : 0.0 );		/// 자리는 지켜야 점이 가운데에 온다
-	gtk_widget_set_opacity( down, lss_true == bottom ? 1.0 : 0.0 );
-	gtk_box_append( GTK_BOX( rail ), up );
-	gtk_box_append( GTK_BOX( rail ), dot );
-	gtk_box_append( GTK_BOX( rail ), down );
-	return rail;
+	gtk_widget_add_css_class( box, "tl-rail-box" );
+	gtk_widget_add_css_class( area, "tl-rail" );
+	gtk_widget_add_css_class( area, dot_class );
+	gtk_drawing_area_set_content_width( GTK_DRAWING_AREA( area ), GV_RAIL_W );
+	gtk_widget_set_vexpand( area, TRUE );
+	gtk_drawing_area_set_draw_func( GTK_DRAWING_AREA( area ), gv_draw_rail, GINT_TO_POINTER( ends ), lss_null );
+	gtk_box_append( GTK_BOX( box ), area );
+	return box;
+}
+
+/// 자식 행: [본줄 칸][들여 쓴 점 칸]
+static GtkWidget* gv_rail_child( lss_cstr dot_class, lss_bool top, lss_bool bottom, lss_bool trunk )
+{
+	GtkWidget*	box = gv_rail( dot_class, top, bottom );
+	GtkWidget*	area = gtk_widget_get_first_child( box );
+	lss_i32		ends = GV_RAIL_CHILD | ( lss_true == top ? GV_RAIL_TOP : 0 ) | ( lss_true == bottom ? GV_RAIL_BOTTOM : 0 )
+					| ( lss_true == trunk ? GV_RAIL_TRUNK : 0 );
+
+	gtk_drawing_area_set_content_width( GTK_DRAWING_AREA( area ), GV_RAIL_W * 2 );
+	gtk_drawing_area_set_draw_func( GTK_DRAWING_AREA( area ), gv_draw_rail, GINT_TO_POINTER( ends ), lss_null );
+	return box;
 }
 
 /// 행 제목과 부제
@@ -140,7 +196,22 @@ static GtkWidget* gv_make_row( gv_timeline* t, const gv_row* rows, lss_u32 n, ls
 	case GV_ROW_OFFLINE:	dot = "offline";	break;
 	default:				dot = "snapshot";	break;
 	}
-	gtk_box_append( GTK_BOX( box ), gv_rail( dot, lss_false == first, lss_false == last ) );
+	if( lss_true == child )
+	{
+		/// 자식 행: 위아래가 같은 부모의 자식이면 그쪽으로 잇고, 부모가 마지막 행이 아니면 본줄도 이어 그린다
+		lss_bool up = 0 < i && r->parent == rows[ i - 1 ].parent ? lss_true : lss_false;
+		lss_bool down = i + 1 < n && r->parent == rows[ i + 1 ].parent ? lss_true : lss_false;
+		lss_bool trunk = lss_true;
+		lss_u32 k;
+
+		for( k = i + 1; k < n && -1 != rows[ k ].parent; k++ )
+			;
+		if( k >= n || ( lss_true == t->commits_only ) )
+			trunk = lss_false;							/// 아래에 최상위 행이 더 없다
+		gtk_box_append( GTK_BOX( box ), gv_rail_child( dot, up, down, trunk ) );
+	}
+	else
+		gtk_box_append( GTK_BOX( box ), gv_rail( dot, lss_false == first, lss_false == last ) );
 
 	gv_row_texts( r, now, &title, &subtitle );
 	title_l = gtk_label_new( title );
