@@ -333,6 +333,19 @@ void gv_dialog_restore( gv_app* a, lss_cstr path, lss_u32 seq )
 		return;
 	}
 	deletes = 0 == strcmp( s->hash, "-" ) ? lss_true : lss_false;
+	/// 지금 파일이 이미 그 버전과 같으면 복원해도 아무 일도 일어나지 않는다 (코어도 기록을 남기지 않음).
+	/// 확인 창 대신 바로 알려 준다. 기록되지 않은 저장이 있을 수 있으니 먼저 기록한 뒤 비교한다
+	gv_flush_pending( a );
+	{
+		lss_cstr cur = log_state_hash( gv_model_repo( a->model ), path );
+
+		if( lss_null == cur ? lss_true == deletes : 0 == strcmp( cur, s->hash ) )
+		{
+			g_debug( "restore dialog: %s #%u already same", path, seq );
+			gv_app_toast( a, lss_true == deletes ? "지금도 파일이 없어요" : "지금 파일이 이미 이 버전과 같아요" );
+			return;
+		}
+	}
 	base = g_path_get_basename( path );
 	when = gv_format_moment( s->time, g_get_real_time( ) / G_USEC_PER_SEC );
 
