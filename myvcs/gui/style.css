@@ -1,0 +1,30 @@
+/* myvcs GUI 스타일
+ * AdwApplication 이 리소스 기본 경로(/kr/ac/yuhan/myvcs)의 style.css 를 자동으로 로드한다.
+ * 색은 libadwaita 변수만 쓴다 (다크 모드 자동 대응). */
+
+/* 헤더바의 실시간 표시 (Task 5) */
+.pill {
+	padding: 2px 10px;
+	border-radius: 999px;
+	background-color: alpha(@window_fg_color, 0.08);
+	font-size: 0.9em;
+}
+
+.live-dot {
+	min-width: 8px;
+	min-height: 8px;
+	border-radius: 999px;
+	background-color: @success_color;
+	animation: live-blink 1.6s ease-in-out infinite;
+}
+
+.live-dot.paused {
+	background-color: alpha(@window_fg_color, 0.35);
+	animation: none;
+}
+
+@keyframes live-blink {
+	0% { opacity: 1; }
+	50% { opacity: 0.3; }
+	100% { opacity: 1; }
+}

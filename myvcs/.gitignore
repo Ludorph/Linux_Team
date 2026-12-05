@@ -3,3 +3,5 @@
 *.d
 /myvcs
 /tests/unit
+/myvcs-gui
+/gui/resources.c
