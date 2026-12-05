@@ -193,6 +193,17 @@ banner.warning-banner > revealer > widget {
 	padding: 10px 16px 12px 16px;
 }
 
+/* ---- 변경사항 탭 ---- */
+.ch-row {
+	padding: 8px 6px;
+}
+
+.ch-badge {
+	min-width: 56px;
+	padding: 2px 6px;
+	font-family: inherit;
+}
+
 /* ---- 커밋 창 ---- */
 .commit-dialog {
 	padding: 24px;

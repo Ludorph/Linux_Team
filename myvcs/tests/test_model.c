@@ -319,6 +319,27 @@ static void test_model_snapshot_lookup( void )
 	gv_model_close( m );
 }
 
+/// 마지막 커밋 시점 버전: a.c 는 c1 에 든 seq3, 커밋 뒤에 생긴 b.c 는 없음
+static void test_model_base_seq( void )
+{
+	lss_str		root;
+	gv_model*	m = fixture( &root );
+	mv_ignore*	ig = ignore_new( root );
+
+	T_ASSERT( 3 == gv_model_base_seq( m, "a.c" ) );
+	T_ASSERT( 0 == gv_model_base_seq( m, "b.c" ) );
+	T_ASSERT( 0 == gv_model_base_seq( m, "nope.c" ) );
+	/// 커밋 뒤에 a.c 를 고쳐도 기준은 그대로 seq3
+	t_write( t_join( root, "a.c" ), "v3\n" );
+	snapshot_path( gv_model_repo( m ), ig, "a.c", lss_false, lss_null );
+	gv_model_reload( m );
+	T_ASSERT( 3 == gv_model_base_seq( m, "a.c" ) );
+	T_ASSERT_STR( "수정", gv_status_label( MV_CH_MODIFIED ) );
+	T_ASSERT_STR( "이름 변경", gv_status_label( MV_CH_RENAMED ) );
+	ignore_free( ig );
+	gv_model_close( m );
+}
+
 void suite_model( void )
 {
 	T_RUN( test_model_open_missing );
@@ -334,6 +355,7 @@ void suite_model( void )
 	T_RUN( test_model_commit_flushes_watcher );
 	T_RUN( test_model_restore_undo );
 	T_RUN( test_model_snapshot_lookup );
+	T_RUN( test_model_base_seq );
 	T_RUN( test_model_lock_conflict );
 	T_RUN( test_format_relative );
 	T_RUN( test_format_day_and_labels );

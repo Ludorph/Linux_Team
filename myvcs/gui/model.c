@@ -235,6 +235,31 @@ const mv_snapshot* gv_model_snapshot( const gv_model* m, lss_u32 seq )
 	return log_find_snapshot( &m->log, seq );
 }
 
+lss_u32 gv_model_base_seq( const gv_model* m, lss_cstr path )
+{
+	lss_i64 i;
+	lss_i64 last_commit = -1;
+
+	if( lss_null == m || lss_null == path )
+		return 0;
+	for( i = (lss_i64)m->log.count - 1; 0 <= i; i-- )
+		if( MV_ENTRY_COMMIT == m->log.entries[ i ].kind )
+		{
+			last_commit = i;
+			break;
+		}
+	/// 마지막 커밋 레코드보다 앞에서 path 를 가장 늦게 기록한 스냅샷
+	for( i = last_commit - 1; 0 <= i; i-- )
+	{
+		const mv_entry* e = &m->log.entries[ i ];
+
+		if( MV_ENTRY_SNAPSHOT != e->kind || 0 != strcmp( e->snap.path, path ) )
+			continue;
+		return 0 == strcmp( e->snap.hash, "-" ) ? 0 : e->snap.seq;	/// 그때 이미 삭제였으면 되돌릴 내용이 없다
+	}
+	return 0;
+}
+
 const gv_row* gv_model_rows( const gv_model* m, lss_u32* count )
 {
 	if( lss_null != count )
@@ -610,6 +635,18 @@ lss_str gv_format_moment( lss_i64 t, lss_i64 now )
 	g_date_time_unref( dt );
 	g_date_time_unref( nw );
 	return out;
+}
+
+lss_cstr gv_status_label( mv_change_status st )
+{
+	switch( st )
+	{
+	case MV_CH_ADDED:		return "추가";
+	case MV_CH_DELETED:		return "삭제";
+	case MV_CH_RENAMED:		return "이름 변경";
+	case MV_CH_MODIFIED:
+	default:				return "수정";
+	}
 }
 
 lss_cstr gv_event_label( mv_event ev )

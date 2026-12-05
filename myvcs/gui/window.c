@@ -170,20 +170,6 @@ static gboolean gv_on_clock( lss_ptr ud )
 
 /// ---- 본문 ----
 
-/// 화면 모듈이 들어갈 빈 자리. 모듈이 생기기 전에는 안내 문구를 둔다
-static GtkBox* gv_slot( lss_cstr placeholder )
-{
-	GtkWidget* box = gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 );
-	GtkWidget* label = gtk_label_new( placeholder );
-
-	gtk_widget_set_vexpand( box, TRUE );
-	gtk_widget_set_hexpand( box, TRUE );
-	gtk_widget_set_vexpand( label, TRUE );
-	gtk_widget_add_css_class( label, "dim-label" );
-	gtk_box_append( GTK_BOX( box ), label );
-	return GTK_BOX( box );
-}
-
 /// 메인 페이지: 요약 카드 / [왼쪽 목록(탭) | 오른쪽 상세]
 static GtkWidget* gv_build_main_page( gv_app* a, AdwViewStack* views )
 {
@@ -195,7 +181,8 @@ static GtkWidget* gv_build_main_page( gv_app* a, AdwViewStack* views )
 	a->commits_slot = GTK_BOX( gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 ) );
 	gtk_box_append( a->timeline_slot, gv_timeline_new( a, lss_false ) );
 	gtk_box_append( a->commits_slot, gv_timeline_new( a, lss_true ) );
-	a->changes_slot = gv_slot( "변경사항" );
+	a->changes_slot = GTK_BOX( gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 ) );
+	gtk_box_append( a->changes_slot, gv_changes_new( a ) );
 	a->detail_slot = GTK_BOX( gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 ) );
 	gtk_box_append( a->detail_slot, gv_detail_new( a ) );
 

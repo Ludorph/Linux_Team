@@ -346,7 +346,7 @@ static void gv_show_current( gv_diffview* d )
 	else if( lss_true == doc.a_missing )
 		notice = ( lss_true == d->to_disk && GV_DV_DISK != f->source ) ? "이 버전에서는 파일이 없었어요" : "새 파일이에요";
 	else if( lss_true == doc.b_missing )
-		notice = ( lss_true == d->to_disk || GV_DV_DISK == f->source ) ? "지금은 파일이 없어요" : "삭제된 파일이에요";
+		notice = lss_true == d->to_disk ? "지금은 파일이 없어요" : "삭제된 파일이에요";
 	if( lss_null == notice && lss_true == d->to_disk )
 		msg = g_strdup_printf( "#%u 버전(빨강)과 지금 파일(초록)을 비교하고 있어요", f->seq );
 	gtk_label_set_text( d->notice, lss_null != notice ? notice : ( lss_null != msg ? msg : "" ) );
@@ -552,6 +552,7 @@ static void gv_on_select( gv_app* a, const gv_row* r )
 	}
 	gtk_widget_set_visible( d->compare_btn, TRUE );
 	gtk_widget_set_visible( d->restore_btn, TRUE );
+	gtk_button_set_label( GTK_BUTTON( d->restore_btn ), "이 버전으로 복원" );
 	gv_show_current( d );
 
 	g_free( keep );
@@ -563,9 +564,9 @@ static void gv_on_select( gv_app* a, const gv_row* r )
 void gv_detail_show_change( gv_app* a, const mv_change* ch )
 {
 	gv_diffview*	d = g_object_get_data( G_OBJECT( a->detail_slot ), "gv-diffview" );
-	lss_str			badge;
+	lss_str			title;
 	lss_str			meta;
-	lss_i8			st[ 2 ];
+	lss_u32			base;
 
 	if( lss_null == d )
 		return;
@@ -579,17 +580,23 @@ void gv_detail_show_change( gv_app* a, const mv_change* ch )
 	d->to_disk = lss_false;
 	g_array_set_size( d->list, 0 );
 	gv_add_change( d, ch, GV_DV_DISK );
+	/// "마지막 커밋으로 되돌리기" 는 그 파일을 마지막 커밋 시점 버전으로 복원한다.
+	/// 추가된 파일은 되돌릴 버전이 없고, 이름 변경은 옛 경로를 다시 만들어야 해서 버튼을 숨긴다
+	base = MV_CH_ADDED == ch->status || MV_CH_RENAMED == ch->status ? 0 : gv_model_base_seq( a->model, ch->path );
+	g_array_index( d->list, gv_dv_file, 0 ).seq = base;
 
-	st[ 0 ] = (lss_i8)ch->status;
-	st[ 1 ] = 0;
-	badge = g_strdup_printf( "%s 커밋 안 됨", st );
+	if( MV_CH_RENAMED == ch->status && lss_null != ch->old_path )
+		title = g_strdup_printf( "%s → %s", ch->old_path, ch->path );
+	else
+		title = g_strdup( ch->path );
 	meta = g_strdup_printf( "마지막 커밋 → 지금 · 스냅샷 %u개", ch->snapshot_count );
-	gv_set_header( d, ch->path, badge, meta );
+	gv_set_header( d, title, gv_status_label( ch->status ), meta );
 	gv_fill_files( d, lss_false, lss_null );
 	gtk_widget_set_visible( d->compare_btn, FALSE );		/// 이미 지금 디스크와 비교하고 있다
-	gtk_widget_set_visible( d->restore_btn, FALSE );
+	gtk_widget_set_visible( d->restore_btn, 0 != base );
+	gtk_button_set_label( GTK_BUTTON( d->restore_btn ), "마지막 커밋으로 되돌리기" );
 	gv_show_current( d );
-	g_free( badge );
+	g_free( title );
 	g_free( meta );
 }
 
