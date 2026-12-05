@@ -196,7 +196,8 @@ static GtkWidget* gv_build_main_page( gv_app* a, AdwViewStack* views )
 	gtk_box_append( a->timeline_slot, gv_timeline_new( a, lss_false ) );
 	gtk_box_append( a->commits_slot, gv_timeline_new( a, lss_true ) );
 	a->changes_slot = gv_slot( "변경사항" );
-	a->detail_slot = gv_slot( "왼쪽에서 항목을 골라 주세요" );
+	a->detail_slot = GTK_BOX( gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 ) );
+	gtk_box_append( a->detail_slot, gv_detail_new( a ) );
 
 	p = adw_view_stack_add_titled_with_icon( views, GTK_WIDGET( a->timeline_slot ), "timeline", "타임라인",
 		"document-open-recent-symbolic" );
@@ -399,4 +400,12 @@ void gv_app_request_commit( gv_app* a )
 		return;
 	}
 	gv_app_toast( a, "커밋 창은 준비 중이에요" );		/// Task 8 에서 커밋 창으로 바꾼다
+}
+
+void gv_app_request_restore( gv_app* a, lss_cstr path, lss_u32 seq, lss_cstr version_label, lss_bool deletes )
+{
+	if( lss_null == a || lss_null == a->model || lss_null == path )
+		return;
+	g_debug( "restore requested: %s #%u (%s)%s", path, seq, version_label, lss_true == deletes ? " deletes" : "" );
+	gv_app_toast( a, "복원 확인 창은 준비 중이에요" );	/// Task 8 에서 확인 창으로 바꾼다
 }

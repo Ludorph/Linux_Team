@@ -95,6 +95,11 @@ extern void			gv_folder_button_update( gv_app* a );
 /// timeline.c - 타임라인 탭(commits_only = lss_false)과 커밋 탭(lss_true)이 같은 코드를 쓴다
 extern GtkWidget*	gv_timeline_new( gv_app* a, lss_bool commits_only );
 
+/// diffview.c - 오른쪽 상세 패널. a->detail_slot 을 만든 뒤 부르고, a->on_select 를 등록한다
+extern GtkWidget*	gv_detail_new( gv_app* a );
+/// 변경사항 탭(Task 9): 마지막 커밋 → 지금 디스크. ch 가 lss_null 이면 빈 상태
+extern void			gv_detail_show_change( gv_app* a, const mv_change* ch );
+
 /// window.c
 extern void			gv_window_build( gv_app* a );
 extern void			gv_window_show_page( gv_app* a, lss_cstr name );
@@ -106,5 +111,8 @@ extern void			gv_app_toast( gv_app* a, lss_cstr text );
 extern void			gv_app_warn( gv_app* a, lss_cstr text );
 /// 커밋하기 버튼·배너·단축키가 부른다. 미커밋이 없으면 토스트로 안내 (커밋 창은 Task 8)
 extern void			gv_app_request_commit( gv_app* a );
+/// 상세 패널의 "이 버전으로 복원". deletes 가 lss_true 면 그 버전에서는 파일이 없었다 (복원하면 삭제)
+extern void			gv_app_request_restore( gv_app* a, lss_cstr path, lss_u32 seq, lss_cstr version_label,
+						lss_bool deletes );
 
 #endif	/// #ifndef __MYVCS_GUI_APP_H__

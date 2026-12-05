@@ -128,3 +128,67 @@ banner.warning-banner > revealer > widget {
 .tl-hint {
 	padding: 16px;
 }
+
+/* ---- 상세 패널 (diff) ---- */
+.dv-head {
+	padding: 12px 16px 8px 16px;
+}
+
+.dv-title {
+	font-size: 1.15em;
+	font-weight: 700;
+}
+
+.dv-badge {
+	padding: 1px 8px;
+	border-radius: 999px;
+	background-color: alpha(@accent_bg_color, 0.15);
+	color: @accent_color;
+	font-size: 0.85em;
+	font-weight: 700;
+}
+
+.dv-files {
+	margin: 0 16px 8px 16px;
+}
+
+.dv-file {
+	padding: 6px 10px;
+}
+
+/* 파일 상태 배지: A 새 파일, M 수정, D 삭제, R 이름 변경 */
+.st-badge {
+	min-width: 20px;
+	border-radius: 4px;
+	font-size: 0.8em;
+	font-weight: 700;
+	font-family: monospace;
+}
+
+.st-a { background-color: alpha(@success_color, 0.2); color: @success_color; }
+.st-m { background-color: alpha(@accent_color, 0.18); color: @accent_color; }
+.st-d { background-color: alpha(@error_color, 0.2); color: @error_color; }
+.st-r { background-color: alpha(@warning_color, 0.22); color: @warning_color; }
+
+.dv-notice {
+	margin: 0 16px 6px 16px;
+	padding: 6px 10px;
+	border-radius: 6px;
+	background-color: alpha(@window_fg_color, 0.06);
+	font-size: 0.9em;
+}
+
+.dv-scroll {
+	margin: 0 16px;
+	border-radius: 8px;
+	border: 1px solid alpha(@window_fg_color, 0.12);
+}
+
+.dv-text {
+	padding: 6px 0;
+	font-size: 0.92em;
+}
+
+.dv-buttons {
+	padding: 10px 16px 12px 16px;
+}

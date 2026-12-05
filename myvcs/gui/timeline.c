@@ -396,6 +396,8 @@ GtkWidget* gv_timeline_new( gv_app* a, lss_bool commits_only )
 	t->a = a;
 	t->commits_only = commits_only;
 	t->expanded = g_hash_table_new_full( g_str_hash, g_str_equal, g_free, lss_null );
+	/// 개발용: MYVCS_SCREENSHOT_SELECT=c2 / s8 / o 이면 처음부터 그 행을 고른다 (스크린샷 확인용)
+	t->selected = g_strdup( g_getenv( "MYVCS_SCREENSHOT_SELECT" ) );
 	t->root = root;
 	t->list = GTK_LIST_BOX( list );
 	t->scroll = GTK_SCROLLED_WINDOW( scroll );
