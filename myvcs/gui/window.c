@@ -191,8 +191,10 @@ static GtkWidget* gv_build_main_page( gv_app* a, AdwViewStack* views )
 	GtkWidget*			paned = gtk_paned_new( GTK_ORIENTATION_HORIZONTAL );
 	AdwViewStackPage*	p;
 
-	a->timeline_slot = gv_slot( "타임라인" );
-	a->commits_slot = gv_slot( "커밋" );
+	a->timeline_slot = GTK_BOX( gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 ) );
+	a->commits_slot = GTK_BOX( gtk_box_new( GTK_ORIENTATION_VERTICAL, 0 ) );
+	gtk_box_append( a->timeline_slot, gv_timeline_new( a, lss_false ) );
+	gtk_box_append( a->commits_slot, gv_timeline_new( a, lss_true ) );
 	a->changes_slot = gv_slot( "변경사항" );
 	a->detail_slot = gv_slot( "왼쪽에서 항목을 골라 주세요" );
 

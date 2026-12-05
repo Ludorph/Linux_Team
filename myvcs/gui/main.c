@@ -256,6 +256,8 @@ static gboolean gv_on_screenshot( lss_ptr ud )
 	lss_i32				h;
 
 	w = gtk_widget_get_width( GTK_WIDGET( a->win ) );
+	if( lss_null == path )
+		return G_SOURCE_REMOVE;
 	h = gtk_widget_get_height( GTK_WIDGET( a->win ) );
 	paintable = gtk_widget_paintable_new( GTK_WIDGET( a->win ) );
 	snap = gtk_snapshot_new( );
@@ -271,6 +273,17 @@ static gboolean gv_on_screenshot( lss_ptr ud )
 	}
 	g_object_unref( paintable );
 	g_application_quit( G_APPLICATION( a->app ) );
+	return G_SOURCE_REMOVE;
+}
+
+/// 스크린샷 전에 MYVCS_SCREENSHOT_TAB(timeline/commits/changes) 탭으로 바꾼다
+static gboolean gv_on_screenshot_prepare( lss_ptr ud )
+{
+	gv_app*		a = ud;
+	lss_cstr	tab = g_getenv( "MYVCS_SCREENSHOT_TAB" );
+
+	if( lss_null != tab && lss_null != a->views )
+		adw_view_stack_set_visible_child_name( a->views, tab );
 	return G_SOURCE_REMOVE;
 }
 
@@ -290,6 +303,7 @@ static void gv_ensure_window( gv_app* a )
 		guint		ms = lss_null != delay ? (guint)g_ascii_strtoull( delay, lss_null, 10 ) : 1500;
 
 		g_timeout_add( ms, gv_on_screenshot, a );
+		g_timeout_add( ms / 2, gv_on_screenshot_prepare, a );
 	}
 }
 

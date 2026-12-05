@@ -18,6 +18,8 @@ typedef struct gv_app gv_app;
 
 /// 모델이 다시 읽힌 뒤 불리는 화면 갱신 함수 (Task 5~9 의 화면 모듈이 등록한다)
 typedef void ( *gv_refresh_fn )( gv_app* a, lss_ptr ud );
+/// 목록에서 행을 골랐을 때 (row 가 lss_null 이면 선택 없음). row 는 다음 reload 전까지 유효
+typedef void ( *gv_select_fn )( gv_app* a, const gv_row* row );
 
 /// 화면 모듈들이 공유하는 앱 상태
 struct gv_app
@@ -55,6 +57,7 @@ struct gv_app
 	GtkBox*				commits_slot;
 	GtkBox*				changes_slot;
 	GtkBox*				detail_slot;
+	gv_select_fn		on_select;			/// 상세 패널(Task 7)이 등록한다
 
 	/// 시작 화면과 폴더 메뉴 (start.c)
 	lss_str				recent_path;		/// 최근 폴더 ini (XDG 설정 폴더/myvcs/recent.ini)
@@ -88,6 +91,9 @@ extern void			gv_app_choose_folder( gv_app* a, lss_cstr path );
 extern void			gv_start_install_actions( gv_app* a );
 extern GtkWidget*	gv_folder_button_new( gv_app* a );
 extern void			gv_folder_button_update( gv_app* a );
+
+/// timeline.c - 타임라인 탭(commits_only = lss_false)과 커밋 탭(lss_true)이 같은 코드를 쓴다
+extern GtkWidget*	gv_timeline_new( gv_app* a, lss_bool commits_only );
 
 /// window.c
 extern void			gv_window_build( gv_app* a );

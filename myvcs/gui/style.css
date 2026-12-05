@@ -54,3 +54,77 @@ banner.warning-banner > revealer > widget {
 .main-paned {
 	margin-top: 12px;
 }
+
+/* ---- 타임라인 ---- */
+.timeline > row {
+	padding: 0;
+}
+
+.tl-row {
+	padding: 0 8px 0 2px;
+	min-height: 52px;
+}
+
+.tl-row.tl-child {
+	margin-left: 18px;
+	min-height: 44px;
+}
+
+.tl-rail {
+	min-width: 22px;
+}
+
+.tl-line {
+	min-width: 2px;
+	background-color: alpha(@window_fg_color, 0.15);
+}
+
+.tl-dot {
+	min-width: 12px;
+	min-height: 12px;
+	border-radius: 999px;
+	margin: 2px 0;
+}
+
+/* 커밋 = 파란 채운 점, 스냅샷 = 회색 빈 점, 꺼진 동안 묶음 = 경고색 빈 점 */
+.tl-dot.commit {
+	background-color: @accent_bg_color;
+}
+
+.tl-dot.snapshot {
+	min-width: 8px;
+	min-height: 8px;
+	border: 2px solid alpha(@window_fg_color, 0.4);
+	background-color: @window_bg_color;
+}
+
+.tl-dot.offline {
+	min-width: 8px;
+	min-height: 8px;
+	border: 2px solid @warning_color;
+}
+
+.tl-title.commit {
+	font-weight: 700;
+}
+
+.tl-title.snapshot,
+.tl-title.offline {
+	opacity: 0.8;
+}
+
+.tl-sub {
+	font-size: 0.85em;
+	opacity: 0.6;
+}
+
+.tl-header {
+	padding: 12px 10px 4px 10px;
+	font-size: 0.85em;
+	font-weight: 700;
+	opacity: 0.6;
+}
+
+.tl-hint {
+	padding: 16px;
+}
