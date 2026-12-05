@@ -392,20 +392,10 @@ void gv_app_warn( gv_app* a, lss_cstr text )
 
 void gv_app_request_commit( gv_app* a )
 {
-	if( lss_null == a || lss_null == a->model )
-		return;
-	if( 0 == gv_model_summary( a->model ).pending )
-	{
-		gv_app_toast( a, "커밋할 변경사항이 없어요" );
-		return;
-	}
-	gv_app_toast( a, "커밋 창은 준비 중이에요" );		/// Task 8 에서 커밋 창으로 바꾼다
+	gv_dialog_commit( a );
 }
 
-void gv_app_request_restore( gv_app* a, lss_cstr path, lss_u32 seq, lss_cstr version_label, lss_bool deletes )
+void gv_app_request_restore( gv_app* a, lss_cstr path, lss_u32 seq )
 {
-	if( lss_null == a || lss_null == a->model || lss_null == path )
-		return;
-	g_debug( "restore requested: %s #%u (%s)%s", path, seq, version_label, lss_true == deletes ? " deletes" : "" );
-	gv_app_toast( a, "복원 확인 창은 준비 중이에요" );	/// Task 8 에서 확인 창으로 바꾼다
+	gv_dialog_restore( a, path, seq );
 }

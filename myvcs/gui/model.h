@@ -58,6 +58,8 @@ extern lss_i32			gv_model_reload( gv_model* m );
 extern void				gv_model_mark_offline( gv_model* m, lss_u32 seq );
 
 extern const gv_row*	gv_model_rows( const gv_model* m, lss_u32* count );
+/// seq 의 스냅샷 (커밋 레코드나 없는 seq 면 lss_null). 다음 gv_model_reload 전까지 유효
+extern const mv_snapshot*	gv_model_snapshot( const gv_model* m, lss_u32 seq );
 extern gv_summary		gv_model_summary( const gv_model* m );
 /// 결과는 log_changes_free 로 해제
 extern lss_i32			gv_model_pending( gv_model* m, mv_change** out, lss_u32* count );
@@ -80,6 +82,7 @@ extern lss_i32			gv_restore( gv_model* m, lss_cstr path, lss_u32 seq, lss_u32* o
 /// 화면 문구 (반환 문자열은 g_free 로 해제)
 extern lss_str			gv_format_relative( lss_i64 t, lss_i64 now );	/// 방금 / N분 전 / N시간 전 / 어제 HH:MM / M월 D일
 extern lss_str			gv_format_day( lss_i64 t, lss_i64 now );		/// 오늘 / 어제 / M월 D일 (요일)
+extern lss_str			gv_format_moment( lss_i64 t, lss_i64 now );	/// 오늘 14:20 / 어제 09:05 / 11월 3일 10:00 (복원 확인 문구)
 extern lss_cstr			gv_event_label( mv_event ev );					/// 기준 상태 / 새 파일 / 자동 저장 / 삭제 / 이름 변경 / 복원
 extern lss_str			gv_errno_message( lss_i32 err );				/// EWOULDBLOCK → "다른 myvcs가 이 저장소를 쓰고 있어요" 등
 

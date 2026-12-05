@@ -192,3 +192,8 @@ banner.warning-banner > revealer > widget {
 .dv-buttons {
 	padding: 10px 16px 12px 16px;
 }
+
+/* ---- 커밋 창 ---- */
+.commit-dialog {
+	padding: 24px;
+}

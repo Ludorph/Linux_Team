@@ -608,14 +608,14 @@ static void gv_on_restore( GtkButton* btn, lss_ptr ud )
 {
 	gv_diffview*	d = ud;
 	gv_dv_file*		f = gv_current( d );
-	lss_str			label;
+	lss_str			path;
 
 	( void )btn;
 	if( lss_null == f )
 		return;
-	label = g_strdup_printf( "#%u", f->seq );
-	gv_app_request_restore( d->a, f->path, f->seq, label, 0 == strcmp( f->b_hash, "-" ) ? lss_true : lss_false );
-	g_free( label );
+	path = g_strdup( f->path );				/// 복원 뒤 갱신으로 목록이 바뀔 수 있다
+	gv_app_request_restore( d->a, path, f->seq );
+	g_free( path );
 }
 
 /// ---- 만들기 ----

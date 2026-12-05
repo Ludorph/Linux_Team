@@ -300,6 +300,23 @@ static void test_format_day_and_labels( void )
 	s = gv_format_day( local_time( 2025, 11, 3, 10, 0 ), now );		T_ASSERT_STR( "11월 3일 (월)", s );	g_free( s );
 	T_ASSERT_STR( "자동 저장", gv_event_label( MV_EV_MODIFY ) );
 	T_ASSERT_STR( "이름 변경", gv_event_label( MV_EV_RENAME ) );
+	s = gv_format_moment( local_time( 2025, 11, 25, 14, 20 ), now );	T_ASSERT_STR( "오늘 14:20", s );		g_free( s );
+	s = gv_format_moment( local_time( 2025, 11, 24, 9, 5 ), now );		T_ASSERT_STR( "어제 09:05", s );		g_free( s );
+	s = gv_format_moment( local_time( 2025, 11, 3, 10, 0 ), now );		T_ASSERT_STR( "11월 3일 10:00", s );	g_free( s );
+}
+
+static void test_model_snapshot_lookup( void )
+{
+	lss_str				root;
+	gv_model*			m = fixture( &root );
+	const mv_snapshot*	s = gv_model_snapshot( m, 3 );
+
+	T_ASSERT( lss_null != s && MV_EV_MODIFY == s->event );
+	T_ASSERT_STR( "a.c", s->path );
+	T_ASSERT( lss_null == gv_model_snapshot( m, 2 ) );					/// 커밋 레코드
+	T_ASSERT( lss_null == gv_model_snapshot( m, 99 ) );
+	T_ASSERT( lss_null == gv_model_snapshot( lss_null, 3 ) );
+	gv_model_close( m );
 }
 
 void suite_model( void )
@@ -316,6 +333,7 @@ void suite_model( void )
 	T_RUN( test_model_commit_rules );
 	T_RUN( test_model_commit_flushes_watcher );
 	T_RUN( test_model_restore_undo );
+	T_RUN( test_model_snapshot_lookup );
 	T_RUN( test_model_lock_conflict );
 	T_RUN( test_format_relative );
 	T_RUN( test_format_day_and_labels );

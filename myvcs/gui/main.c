@@ -284,6 +284,7 @@ static gboolean gv_on_screenshot_prepare( lss_ptr ud )
 
 	if( lss_null != tab && lss_null != a->views )
 		adw_view_stack_set_visible_child_name( a->views, tab );
+	gv_dialogs_debug( a );
 	return G_SOURCE_REMOVE;
 }
 

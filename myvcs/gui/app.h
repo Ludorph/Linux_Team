@@ -111,8 +111,15 @@ extern void			gv_app_toast( gv_app* a, lss_cstr text );
 extern void			gv_app_warn( gv_app* a, lss_cstr text );
 /// 커밋하기 버튼·배너·단축키가 부른다. 미커밋이 없으면 토스트로 안내 (커밋 창은 Task 8)
 extern void			gv_app_request_commit( gv_app* a );
-/// 상세 패널의 "이 버전으로 복원". deletes 가 lss_true 면 그 버전에서는 파일이 없었다 (복원하면 삭제)
-extern void			gv_app_request_restore( gv_app* a, lss_cstr path, lss_u32 seq, lss_cstr version_label,
-						lss_bool deletes );
+/// 상세 패널의 "이 버전으로 복원": path 를 스냅샷 seq 의 내용으로 (확인 창을 거친다)
+extern void			gv_app_request_restore( gv_app* a, lss_cstr path, lss_u32 seq );
+
+/// dialogs.c
+/// 커밋 창. 대기 중인 변경을 먼저 기록하고, 그래도 미커밋이 없으면 토스트로 안내만 한다
+extern void			gv_dialog_commit( gv_app* a );
+/// 복원 확인 창 → 복원 → "실행 취소" 토스트 (10초)
+extern void			gv_dialog_restore( gv_app* a, lss_cstr path, lss_u32 seq );
+/// 개발용: MYVCS_DEBUG_ACTION 에 따라 창을 열거나 자동으로 조작한다 (스크린샷 확인용)
+extern void			gv_dialogs_debug( gv_app* a );
 
 #endif	/// #ifndef __MYVCS_GUI_APP_H__

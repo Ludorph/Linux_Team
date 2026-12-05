@@ -228,6 +228,13 @@ lss_i32 gv_model_reload( gv_model* m )
 	return 0;
 }
 
+const mv_snapshot* gv_model_snapshot( const gv_model* m, lss_u32 seq )
+{
+	if( lss_null == m )
+		return lss_null;
+	return log_find_snapshot( &m->log, seq );
+}
+
 const gv_row* gv_model_rows( const gv_model* m, lss_u32* count )
 {
 	if( lss_null != count )
@@ -575,6 +582,31 @@ lss_str gv_format_day( lss_i64 t, lss_i64 now )
 		out = g_strdup_printf( "%s (%s)", md, weekdays[ g_date_time_get_day_of_week( dt ) ] );
 		g_free( md );
 	}
+	g_date_time_unref( dt );
+	g_date_time_unref( nw );
+	return out;
+}
+
+lss_str gv_format_moment( lss_i64 t, lss_i64 now )
+{
+	GDateTime*	dt = gv_local( t );
+	GDateTime*	nw = gv_local( now );
+	lss_i32		days = gv_days_between( dt, nw );
+	lss_str		hm = g_date_time_format( dt, "%H:%M" );
+	lss_str		md;
+	lss_str		out;
+
+	if( 0 == days )
+		out = g_strdup_printf( "오늘 %s", hm );
+	else if( 1 == days )
+		out = g_strdup_printf( "어제 %s", hm );
+	else
+	{
+		md = gv_month_day( dt, nw );
+		out = g_strdup_printf( "%s %s", md, hm );
+		g_free( md );
+	}
+	g_free( hm );
 	g_date_time_unref( dt );
 	g_date_time_unref( nw );
 	return out;
