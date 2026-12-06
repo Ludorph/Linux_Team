@@ -28,6 +28,7 @@ typedef struct gv_summary
 {
 	lss_u32		commits;		/// c0 포함
 	lss_u32		pending;		/// 마지막 커밋 이후 스냅샷 수
+	lss_u32		changed;		/// 마지막 커밋 이후 실제로 바뀐 파일 수 (고쳤다가 되돌린 파일은 빠진다)
 	lss_u32		tracked;		/// 현재 추적 중인(삭제 아님) 파일 수
 	lss_i64		last_change;	/// 마지막 스냅샷 시각, 없으면 0
 } gv_summary;
@@ -76,7 +77,8 @@ extern lss_i32			gv_diff_to_disk( gv_model* m, lss_cstr a_hash, lss_cstr path, g
 extern void				gv_diff_doc_free( gv_diff_doc* d );
 
 /// 대기 중인 디바운스를 먼저 기록(w 가 lss_null 이 아니면 watch_flush( w, INT64_MAX ))한 뒤 커밋.
-/// 반환: 새 커밋 id. -1 이면 errno EINVAL(메시지가 비었거나 공백뿐), ENOENT(커밋할 변경 없음)
+/// 반환: 새 커밋 id. -1 이면 errno EINVAL(메시지가 비었거나 공백뿐),
+/// ENOENT(커밋할 변경 없음: 스냅샷이 있어도 바뀐 파일이 없으면 여기에 해당)
 extern lss_i32			gv_commit( gv_model* m, mv_watcher* w, lss_cstr message );
 /// restore_file 래퍼. 실행 취소는 gv_restore( m, path, backup, lss_null )
 extern lss_i32			gv_restore( gv_model* m, lss_cstr path, lss_u32 seq, lss_u32* out_backup );

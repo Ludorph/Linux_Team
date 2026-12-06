@@ -50,7 +50,7 @@ static void gv_confirm_init( gv_app* a, lss_cstr path, const gv_folder_info* inf
 		g_string_append_printf( body, "지금 있는 파일 %u개를 첫 버전(c0)으로 저장하고, "
 			"이후 저장할 때마다 자동으로 기록해요.", info->file_count );
 	if( lss_true == info->remote_fs )
-		g_string_append( body, "\n\n이 폴더는 Windows 드라이브라 변경을 감지하지 못할 수 있어요." );
+		g_string_append( body, "\n\n이 폴더는 Windows 드라이브 또는 VirtualBox 공유 폴더라 변경을 감지하지 못할 수 있어요." );
 	g_string_append_printf( body, "\n\n%s", path );
 
 	dialog = adw_alert_dialog_new( heading, body->str );

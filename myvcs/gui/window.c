@@ -241,7 +241,8 @@ static void gv_window_refresh( gv_app* a, lss_ptr ud )
 
 	text = g_strdup_printf( "커밋하지 않은 스냅샷이 %u개 있어요", s.pending );
 	adw_banner_set_title( a->pending_banner, text );
-	adw_banner_set_revealed( a->pending_banner, 0 < s.pending );
+	/// 스냅샷이 있어도 바뀐 파일이 없으면(고쳤다가 되돌림) 커밋할 게 없으니 배너를 숨긴다
+	adw_banner_set_revealed( a->pending_banner, 0 < s.changed );
 	g_free( text );
 
 	if( lss_null != a->watcher )
@@ -254,8 +255,8 @@ static void gv_window_refresh( gv_app* a, lss_ptr ud )
 		gtk_widget_add_css_class( a->live_dot, "paused" );
 		gtk_label_set_text( a->live_label, "일시 중지" );
 	}
-	g_debug( "window: commits=%u pending=%u tracked=%u banner=%s", s.commits, s.pending, s.tracked,
-		0 < s.pending ? "shown" : "hidden" );
+	g_debug( "window: commits=%u pending=%u changed=%u tracked=%u banner=%s", s.commits, s.pending, s.changed,
+		s.tracked, 0 < s.changed ? "shown" : "hidden" );
 }
 
 /// ---- 창 ----

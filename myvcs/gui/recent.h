@@ -19,7 +19,7 @@ typedef struct gv_folder_info
 	lss_str		repo_root;		/// 이 폴더 또는 상위 폴더의 저장소 루트, 없으면 lss_null (g_free)
 	lss_u32		file_count;		/// 저장소가 없을 때 c0 에 들어갈 파일 수 (무시 대상·심볼릭 링크·큰 파일 제외)
 	lss_bool	count_capped;	/// GV_PROBE_COUNT_MAX 에서 세기를 멈췄다
-	lss_bool	remote_fs;		/// Windows 드라이브 등 inotify 가 동작하지 않는 파일 시스템
+	lss_bool	remote_fs;		/// Windows 드라이브, VirtualBox 공유 폴더 등 inotify 가 동작하지 않는 파일 시스템
 } gv_folder_info;
 
 /// 폴더를 고른 뒤 열기/새로 만들기를 정하려고 조사한다. 폴더가 아니면 -1 (errno ENOTDIR 등)

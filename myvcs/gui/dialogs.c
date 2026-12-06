@@ -136,7 +136,7 @@ void gv_dialog_commit( gv_app* a )
 	gv_flush_pending( a );
 	gv_app_refresh( a );
 	s = gv_model_summary( a->model );
-	if( 0 == s.pending )
+	if( 0 == s.changed )								/// 고쳤다가 되돌려서 바뀐 파일이 없는 경우도 포함
 	{
 		gv_app_toast( a, "커밋할 변경사항이 없어요" );
 		return;
@@ -157,7 +157,7 @@ void gv_dialog_commit( gv_app* a )
 	gtk_widget_add_css_class( w, "title-2" );
 	gtk_box_append( GTK_BOX( box ), w );
 
-	desc = g_strdup_printf( "미커밋 스냅샷 %u개를 하나의 커밋으로 묶어요", s.pending );
+	desc = g_strdup_printf( "바뀐 파일 %u개, 스냅샷 %u개를 하나의 커밋으로 묶어요", s.changed, s.pending );
 	w = gtk_label_new( desc );
 	/// 줄바꿈 라벨은 AdwDialog 안에서 높이 측정 경고(min > natural)를 낸다. 한 줄 문구라 줄바꿈을 끈다
 	gtk_label_set_ellipsize( GTK_LABEL( w ), PANGO_ELLIPSIZE_END );
@@ -200,7 +200,7 @@ void gv_dialog_commit( gv_app* a )
 	adw_dialog_set_child( c->dialog, box );
 	adw_dialog_set_focus( c->dialog, GTK_WIDGET( c->entry ) );
 	g_commit_dlg = c;
-	g_debug( "commit dialog: open (pending %u)", s.pending );
+	g_debug( "commit dialog: open (changed %u, pending %u)", s.changed, s.pending );
 	adw_dialog_present( c->dialog, GTK_WIDGET( a->win ) );
 }
 
@@ -209,7 +209,7 @@ void gv_dialog_commit( gv_app* a )
 typedef struct gv_restore_req
 {
 	gv_app*		a;
-	gv_model*	model;		/// 다른 저장소로 바뀌었으면 실행 취소하지 않는다
+	lss_str		root;		/// 다른 저장소로 바뀌었으면 실행 취소하지 않는다 (모델 주소는 다시 열면 재사용될 수 있어 경로로 비교)
 	lss_str		path;
 	lss_u32		seq;		/// 복원: 대상 버전, 실행 취소 토스트: 백업 seq
 } gv_restore_req;
@@ -221,7 +221,7 @@ static gv_restore_req* gv_req_new( gv_app* a, lss_cstr path, lss_u32 seq )
 	gv_restore_req* r = g_new0( gv_restore_req, 1 );
 
 	r->a = a;
-	r->model = a->model;
+	r->root = g_strdup( gv_model_root( a->model ) );
 	r->path = g_strdup( path );
 	r->seq = seq;
 	return r;
@@ -231,8 +231,17 @@ static void gv_req_free( lss_ptr p )
 {
 	gv_restore_req* r = p;
 
+	g_free( r->root );
 	g_free( r->path );
 	g_free( r );
+}
+
+/// 요청을 만든 저장소가 지금도 열려 있는가
+static lss_bool gv_req_same_repo( const gv_restore_req* r )
+{
+	if( lss_null == r->a->model )
+		return lss_false;
+	return 0 == g_strcmp0( r->root, gv_model_root( r->a->model ) ) ? lss_true : lss_false;
 }
 
 static void gv_on_undo_dismissed( AdwToast* toast, lss_ptr ud )
@@ -249,7 +258,7 @@ static void gv_on_undo( AdwToast* toast, lss_ptr ud )
 	lss_str			msg;
 
 	( void )toast;
-	if( r->model != a->model || lss_null == a->model )
+	if( lss_false == gv_req_same_repo( r ) )
 		return;
 	gv_flush_pending( a );
 	if( -1 == gv_restore( a->model, r->path, r->seq, lss_null ) )
@@ -309,7 +318,7 @@ static void gv_on_restore_response( AdwAlertDialog* dialog, lss_cstr response, l
 	gv_restore_req* r = ud;
 
 	( void )dialog;
-	if( 0 != g_strcmp0( response, "restore" ) || r->model != r->a->model )
+	if( 0 != g_strcmp0( response, "restore" ) || lss_false == gv_req_same_repo( r ) )
 		return;
 	gv_do_restore( r->a, r->path, r->seq );
 }

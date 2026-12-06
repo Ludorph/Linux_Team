@@ -110,7 +110,7 @@ extern void			gv_window_show_page( gv_app* a, lss_cstr name );
 extern void			gv_window_show_error( gv_app* a, lss_cstr title, lss_cstr desc, lss_bool retry );
 /// 창 아래쪽에 짧은 알림을 띄운다
 extern void			gv_app_toast( gv_app* a, lss_cstr text );
-/// 경고 (감시 폴더 수 초과, Windows 드라이브 등). 헤더 아래 경고 배너에 보인다
+/// 경고 (감시 폴더 수 초과, Windows 드라이브·VirtualBox 공유 폴더 등). 헤더 아래 경고 배너에 보인다
 extern void			gv_app_warn( gv_app* a, lss_cstr text );
 /// 커밋하기 버튼·배너·단축키가 부른다. 미커밋이 없으면 토스트로 안내 (커밋 창은 Task 8)
 extern void			gv_app_request_commit( gv_app* a );

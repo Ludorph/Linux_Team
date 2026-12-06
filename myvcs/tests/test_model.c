@@ -214,6 +214,26 @@ static void test_model_commit_rules( void )
 	gv_model_close( m );
 }
 
+/// 새로 만든 b.c 를 지워서 미커밋 스냅샷은 2개지만 바뀐 파일은 없다 → 커밋하지 않는다
+static void test_model_commit_net_zero( void )
+{
+	lss_str		root;
+	gv_model*	m = fixture( &root );
+	mv_ignore*	ig = ignore_new( root );
+	gv_summary	s;
+
+	unlink( t_join( root, "b.c" ) );
+	snapshot_path( gv_model_repo( m ), ig, "b.c", lss_false, lss_null );
+	gv_model_reload( m );
+	s = gv_model_summary( m );
+	T_ASSERT( 2 == s.pending && 0 == s.changed );
+	T_ASSERT( -1 == gv_commit( m, lss_null, "아무것도 없음" ) && ENOENT == errno );
+	gv_model_reload( m );
+	T_ASSERT( 2 == gv_model_summary( m ).commits );					/// 커밋이 늘지 않았다
+	ignore_free( ig );
+	gv_model_close( m );
+}
+
 static void test_model_commit_flushes_watcher( void )
 {
 	lss_str		root = t_tmpdir( );
@@ -352,6 +372,7 @@ void suite_model( void )
 	T_RUN( test_model_diff_hashes_and_disk );
 	T_RUN( test_model_diff_binary );
 	T_RUN( test_model_commit_rules );
+	T_RUN( test_model_commit_net_zero );
 	T_RUN( test_model_commit_flushes_watcher );
 	T_RUN( test_model_restore_undo );
 	T_RUN( test_model_snapshot_lookup );

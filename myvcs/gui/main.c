@@ -203,7 +203,7 @@ lss_i32 gv_app_open_repo( gv_app* a, lss_cstr root )
 	adw_window_title_set_subtitle( a->title, gv_model_root( a->model ) );
 	g_debug( "opened %s (watching %u folders)", gv_model_root( a->model ), watch_dir_count( a->watcher ) );
 	if( lss_true == repo_on_remote_fs( gv_model_root( a->model ) ) )
-		gv_app_warn( a, "이 폴더는 Windows 드라이브라 변경을 감지하지 못할 수 있어요" );
+		gv_app_warn( a, "이 폴더는 Windows 드라이브 또는 VirtualBox 공유 폴더라 변경을 감지하지 못할 수 있어요" );
 	if( -1 == gv_recent_push( a->recent_path, gv_model_root( a->model ) ) )
 		g_warning( "최근 폴더를 저장하지 못했어요: %s", g_strerror( errno ) );
 	gv_folder_button_update( a );

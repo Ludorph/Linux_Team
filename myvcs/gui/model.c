@@ -182,6 +182,18 @@ static void gv_build_rows( gv_model* m )
 	}
 }
 
+/// 마지막 커밋 이후 실제로 바뀐 파일 수 (변경사항 탭과 같은 기준)
+static lss_u32 gv_changed_files( const mv_log* log )
+{
+	mv_change*	ch = lss_null;
+	lss_u32		n = 0;
+
+	if( -1 == log_pending( log, &ch, &n ) )
+		return 0;
+	log_changes_free( ch, n );
+	return n;
+}
+
 static void gv_build_summary( gv_model* m )
 {
 	lss_bool	after_commit = lss_true;	/// 뒤에서부터 훑어 첫 커밋을 만나기 전까지가 미커밋
@@ -203,6 +215,7 @@ static void gv_build_summary( gv_model* m )
 		if( 0 == m->sum.last_change )
 			m->sum.last_change = e->snap.time;
 	}
+	m->sum.changed = gv_changed_files( &m->log );
 	log_state_foreach( m->repo, "", gv_count_tracked, &m->sum.tracked );
 }
 
@@ -513,6 +526,27 @@ lss_i32 gv_commit( gv_model* m, mv_watcher* w, lss_cstr message )
 		g_free( msg );
 		errno = saved;
 		return -1;
+	}
+	/// 스냅샷이 있어도 고쳤다가 되돌려서 바뀐 파일이 없으면 커밋하지 않는다 (변경사항 탭과 같은 기준).
+	/// 방금 기록한 것까지 보려고 log 를 새로 읽는다. m->log 는 화면 행이 가리키므로 건드리지 않는다
+	{
+		mv_log fresh;
+
+		if( -1 == log_load( m->repo, &fresh ) )
+		{
+			saved = errno;
+			g_free( msg );
+			errno = saved;
+			return -1;
+		}
+		if( 0 == gv_changed_files( &fresh ) )
+		{
+			log_free( &fresh );
+			g_free( msg );
+			errno = ENOENT;
+			return -1;
+		}
+		log_free( &fresh );
 	}
 	id = log_append_commit( m->repo, msg, lss_false );
 	saved = errno;
